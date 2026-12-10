@@ -75,6 +75,25 @@ impl TorClient {
             .map_err(|error| TorError::Json(error.to_string()))
     }
 
+    pub async fn post_json(&self, url: &str, body: &str) -> Result<String, TorError> {
+        let response = self
+            .client
+            .post(url)
+            .header("Content-Type", "application/json")
+            .body(body.to_owned())
+            .send()
+            .await
+            .map_err(|error| TorError::Request(error.to_string()))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(TorError::Status(status.as_u16()));
+        }
+        response
+            .text()
+            .await
+            .map_err(|error| TorError::Request(error.to_string()))
+    }
+
     pub async fn get_json(&self, url: &str) -> Result<serde_json::Value, TorError> {
         let response = self
             .client
