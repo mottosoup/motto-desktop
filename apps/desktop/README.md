@@ -17,8 +17,10 @@ The app expects a local Tor SOCKS5 proxy. The default is `socks5h://127.0.0.1:90
 - Sei chain and block check
 - Arweave diagnostic fetch
 - Signed GitHub Release checks and verified downloads
-- Reader, Publisher, and Public Agent surfaces
+- External wallet connection through WalletConnect when `VITE_WALLETCONNECT_PROJECT_ID` is set
+- Reader free-chapter viewing and paid-chapter purchase/decrypt flow
+- Publisher and Public Agent surfaces
 
-Wallet connection, publishing, and the agent engine desktop integration are next. There is no direct clearnet fallback.
+The reader uses the Tauri Tor RPC bridge for Sei and Arweave. Wallet traffic is handled by the external wallet. Publishing and the desktop agent integration are next. There is no direct clearnet fallback for Motto traffic.
 
 Release verification is documented in [docs/RELEASE.md](../../docs/RELEASE.md).

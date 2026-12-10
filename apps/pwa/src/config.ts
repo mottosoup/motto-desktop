@@ -1,5 +1,5 @@
 import { createConfig, http } from "wagmi";
-import { injected } from "wagmi/connectors";
+import { injected, walletConnect } from "wagmi/connectors";
 import { defineChain, type Address } from "viem";
 import { SEI_MAINNET, SEI_TESTNET } from "@motto/protocol";
 
@@ -23,9 +23,15 @@ const selected = Number(import.meta.env.VITE_SEI_CHAIN_ID ?? SEI_MAINNET.id);
 
 export const sei = selected === SEI_TESTNET.id ? testnet : mainnet;
 
+const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
+const connectors = [
+  injected(),
+  ...(projectId ? [walletConnect({ projectId, showQrModal: true })] : []),
+];
+
 export const config = createConfig({
   chains: [mainnet, testnet],
-  connectors: [injected()],
+  connectors,
   transports: {
     1329: http(import.meta.env.VITE_SEI_RPC_URL ?? SEI_MAINNET.rpcUrl),
     1328: http(import.meta.env.VITE_SEI_RPC_URL ?? SEI_TESTNET.rpcUrl),

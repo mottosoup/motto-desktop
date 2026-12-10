@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { WalletButton } from "./WalletButton.js";
+import { NativeChapter } from "./NativeChapter.js";
+import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
+import type { Hex } from "viem";
 
 type Tab = "reader" | "publisher" | "agent";
 type TorStatus = { IsTor: boolean; IP: string };
@@ -15,24 +19,9 @@ type UpdateInfo = {
   asset: UpdateAsset | null;
 };
 
-const defaults = {
-  proxy: "socks5h://127.0.0.1:9050",
-  rpcUrl: "https://evm-rpc.sei-apis.com",
-  gateway: "https://arweave.net",
-};
-
-function readSettings() {
-  try {
-    const raw = localStorage.getItem("motto.desktop.settings");
-    return raw ? { ...defaults, ...(JSON.parse(raw) as Partial<typeof defaults>) } : defaults;
-  } catch {
-    return defaults;
-  }
-}
-
 export function App() {
   const [tab, setTab] = useState<Tab>("reader");
-  const [settings, setSettings] = useState(readSettings);
+  const [settings, setSettings] = useState<DesktopSettings>(loadSettings);
   const [tor, setTor] = useState<TorStatus | null>(null);
   const [chain, setChain] = useState<ChainStatus | null>(null);
   const [status, setStatus] = useState("");
@@ -40,16 +29,17 @@ export function App() {
   const [publicAgent, setPublicAgent] = useState(false);
   const [txId, setTxId] = useState("");
   const [result, setResult] = useState("");
-  const [chapterId, setChapterId] = useState("");
+  const [chapterInput, setChapterInput] = useState("");
+  const [openChapter, setOpenChapter] = useState<Hex | null>(null);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
   const [downloaded, setDownloaded] = useState("");
 
-  function update(key: keyof typeof defaults, value: string) {
+  function update(key: keyof DesktopSettings, value: string) {
     const next = { ...settings, [key]: value };
     setSettings(next);
-    localStorage.setItem("motto.desktop.settings", JSON.stringify(next));
+    saveSettings(next);
   }
 
   async function checkTor() {
@@ -145,9 +135,12 @@ export function App() {
           <p className="eyebrow">Motto Desktop</p>
           <h1>Native reader, publisher, and agent.</h1>
         </div>
-        <div className="connection">
-          <span className={tor?.IsTor ? "dot good" : "dot"} />
-          {tor?.IsTor ? `Tor: ${tor.IP}` : "Tor not verified"}
+        <div className="header-side">
+          <div className="connection">
+            <span className={tor?.IsTor ? "dot good" : "dot"} />
+            {tor?.IsTor ? `Tor: ${tor.IP}` : "Tor not verified"}
+          </div>
+          <WalletButton />
         </div>
       </header>
 
@@ -189,8 +182,8 @@ export function App() {
       <section className="settings">
         <h2>Tor-only connection</h2>
         <p>
-          All app-originated Sei and Arweave traffic uses the proxy below. There is no direct fallback.
-          Deep-linked wallet apps make their own connections outside Motto’s control.
+          All Motto Sei and Arweave traffic uses the proxy below. There is no direct fallback. External
+          wallets make their own connections outside Motto’s control.
         </p>
         <label>
           SOCKS5 proxy
@@ -214,19 +207,32 @@ export function App() {
       </section>
 
       {tab === "reader" ? (
-        <section className="panel">
-          <h2>Reader</h2>
-          <p>Open a publisher link or chapter ID. External wallet support is next in the native build.</p>
-          <label>
-            Chapter ID
-            <input value={chapterId} onChange={(event) => setChapterId(event.target.value)} placeholder="0x…" />
-          </label>
-          <button disabled title="Reader flow is being wired to the contract">Open chapter</button>
-          <p className="fine">
-            The PWA already implements the reader flow. Native wallet connection and the signed chapter flow are
-            the next milestone.
-          </p>
-        </section>
+        openChapter ? (
+          <NativeChapter chapterId={openChapter} onBack={() => setOpenChapter(null)} />
+        ) : (
+          <section className="panel">
+            <h2>Reader</h2>
+            <p>Open a publisher link or chapter ID. Contract reads and Arweave fetches use the Tor settings above.</p>
+            <label>
+              Chapter ID
+              <input
+                value={chapterInput}
+                onChange={(event) => setChapterInput(event.target.value)}
+                placeholder="motto://chapter/0x… or 0x…"
+              />
+            </label>
+            <button
+              disabled={!/0x[0-9a-fA-F]{64}/.test(chapterInput)}
+              onClick={() => {
+                const match = chapterInput.match(/0x[0-9a-fA-F]{64}/);
+                if (match) setOpenChapter(match[0] as Hex);
+              }}
+            >
+              Open chapter
+            </button>
+            <p className="fine">Paid chapters require a connected external wallet and an agent key release.</p>
+          </section>
+        )
       ) : null}
 
       {tab === "publisher" ? (

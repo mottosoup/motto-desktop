@@ -1,5 +1,7 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
 use motto_core::{SeiRpc, TorClient, UpdateAsset, UpdateInfo};
 use serde::Serialize;
+use serde_json::Value;
 
 const RELEASE_KEY: &str = include_str!("../release-key.pub");
 
@@ -33,6 +35,35 @@ async fn arweave_get(proxy: String, gateway: String, tx_id: String) -> Result<St
     let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
     let url = format!("{}/{}", gateway.trim_end_matches('/'), tx_id);
     tor.get_text(&url).await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn arweave_get_base64(
+    proxy: String,
+    gateway: String,
+    tx_id: String,
+) -> Result<String, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let url = format!("{}/{}", gateway.trim_end_matches('/'), tx_id);
+    let bytes = tor
+        .get_bytes(&url, 64 * 1024 * 1024)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(STANDARD.encode(bytes))
+}
+
+#[tauri::command]
+async fn sei_rpc(
+    proxy: String,
+    rpc_url: String,
+    method: String,
+    params: Value,
+) -> Result<Value, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let rpc = SeiRpc::new(&rpc_url, tor);
+    rpc.call(&method, params)
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -79,6 +110,8 @@ pub fn run() {
             tor_status,
             chain_status,
             arweave_get,
+            arweave_get_base64,
+            sei_rpc,
             check_update,
             download_release
         ])
