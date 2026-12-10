@@ -4,10 +4,12 @@ import {
   AgentDescriptorSchema,
   buildFreeManifest,
   buildPaidManifest,
+  computeChapterId,
   manifestHash,
   mottoMarketAbi,
   preparePaidContent,
   selectedAgents,
+  type PaidChapterContent,
   verifyAgentDescriptor,
   type ChapterManifest,
 } from "@motto/protocol";
@@ -38,6 +40,9 @@ export function Publisher() {
   const [mode, setMode] = useState<"free" | "paid">("free");
   const [price, setPrice] = useState("1");
   const [agentJson, setAgentJson] = useState("");
+  const [prepared, setPrepared] = useState<PaidChapterContent | null>(null);
+  const [preparedContentTx, setPreparedContentTx] = useState("");
+  const [preparedChapterId, setPreparedChapterId] = useState<Hex | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [published, setPublished] = useState<{ chapterId: Hex; manifestTxId: string } | null>(null);
@@ -55,6 +60,41 @@ export function Publisher() {
       setJwk(null);
       setArweaveKeyAddress("");
       setError(cause instanceof Error ? cause.message : "Could not read Arweave key");
+    }
+  }
+
+  async function preparePaid() {
+    setError("");
+    if (!hasMarket || !marketAddress || !jwk || !file || !address) {
+      return setError("Choose an Arweave key, a file, and connect a Sei wallet.");
+    }
+    const index = Number(chapterIndex);
+    if (!Number.isSafeInteger(index) || index < 0) return setError("Chapter index must be a non-negative integer.");
+    setStatus("Encrypting and uploading paid content through Tor…");
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const value = preparePaidContent({
+        plaintext: bytes,
+        chainId: sei.id,
+        contract: marketAddress,
+        publisher: address,
+        chapterIndex: index,
+      });
+      const contentTx = await uploadData(jwk, value.ciphertext);
+      const chapterId = computeChapterId({
+        chainId: sei.id,
+        contract: marketAddress,
+        publisher: address,
+        contentHash: value.contentHash,
+        chapterIndex: index,
+      });
+      setPrepared(value);
+      setPreparedContentTx(contentTx);
+      setPreparedChapterId(chapterId);
+      setStatus(`Paid content prepared. Chapter ID ${chapterId}. Open an offer for it, then load applications.`);
+    } catch (cause) {
+      setStatus("");
+      setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
@@ -177,7 +217,12 @@ export function Publisher() {
       {arweaveKeyAddress ? <p className="fine">Arweave address {arweaveKeyAddress}</p> : null}
       <label>
         Chapter file
-        <input type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <input type="file" onChange={(event) => {
+          setFile(event.target.files?.[0] ?? null);
+          setPrepared(null);
+          setPreparedContentTx("");
+          setPreparedChapterId(null);
+        }} />
       </label>
       <label>
         Title
@@ -185,11 +230,16 @@ export function Publisher() {
       </label>
       <label>
         Chapter index
-        <input value={chapterIndex} onChange={(event) => setChapterIndex(event.target.value)} inputMode="numeric" />
+        <input value={chapterIndex} onChange={(event) => {
+          setChapterIndex(event.target.value);
+          setPrepared(null);
+          setPreparedContentTx("");
+          setPreparedChapterId(null);
+        }} inputMode="numeric" />
       </label>
       {mode === "paid" ? (
         <>
-          <Offers onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
+          <Offers initialChapterId={preparedChapterId ?? ""} onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
           <label>
             Price in SEI
             <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
@@ -203,6 +253,14 @@ export function Publisher() {
               rows={5}
             />
           </label>
+        </>
+      ) : null}
+      {mode === "paid" ? (
+        <>
+          <button disabled={!jwk || !file || !address} onClick={preparePaid}>
+            Prepare paid content
+          </button>
+          {preparedChapterId ? <p className="fine">Chapter ID: <code>{preparedChapterId}</code></p> : null}
         </>
       ) : null}
       <button disabled={!jwk || !file || !address || !walletClient} onClick={publishChapter}>

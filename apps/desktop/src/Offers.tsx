@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import {
   AgentDescriptorSchema,
@@ -18,11 +18,11 @@ type Application = {
   capacityUnits: number;
 };
 
-export function Offers({ onAgents }: { onAgents: (agents: AgentDescriptor[]) => void }) {
+export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: AgentDescriptor[]) => void; initialChapterId?: string }) {
   const { address } = useAccount();
   const { data: walletClient } = useWalletClient();
   const publicClient = usePublicClient();
-  const [chapterId, setChapterId] = useState("");
+  const [chapterId, setChapterId] = useState(initialChapterId ?? "");
   const [price, setPrice] = useState("1");
   const [slots, setSlots] = useState("5");
   const [minutes, setMinutes] = useState("60");
@@ -30,6 +30,10 @@ export function Offers({ onAgents }: { onAgents: (agents: AgentDescriptor[]) => 
   const [applications, setApplications] = useState<Application[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (initialChapterId) setChapterId(initialChapterId);
+  }, [initialChapterId]);
 
   async function openOffer() {
     setError("");
