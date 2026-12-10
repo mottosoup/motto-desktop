@@ -1,0 +1,32 @@
+:root { color: #1b1820; background: #f5f1e8; font-family: "Iowan Old Style", Georgia, serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { border: 1px solid #1b1820; background: #1b1820; color: #fff; border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+button:disabled { opacity: .35; cursor: not-allowed; }
+input { width: 100%; border: 1px solid #cfc5b6; background: #fffdf8; border-radius: 9px; padding: 10px 12px; }
+.app { max-width: 980px; margin: 0 auto; padding: 28px 24px 40px; }
+header { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }
+h1 { font-size: clamp(32px, 5vw, 56px); line-height: 1; letter-spacing: -.05em; margin: 0; max-width: 600px; }
+h2 { font-size: 22px; margin: 0 0 8px; }
+p { line-height: 1.5; color: #5c555f; }
+.eyebrow { text-transform: uppercase; letter-spacing: .14em; font: 650 11px/1.2 system-ui, sans-serif; opacity: .55; margin: 0 0 8px; }
+.connection { display: flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #b3aaa0; }
+.dot.good { background: #4f7858; }
+.tabs { display: flex; gap: 6px; margin: 28px 0 16px; border-bottom: 1px solid #d8cec0; }
+.tab { background: transparent; color: #5c555f; border: 0; border-bottom: 2px solid transparent; border-radius: 0; text-transform: capitalize; }
+.tab.active { color: #1b1820; border-bottom-color: #1b1820; font-weight: 700; }
+.settings, .panel { background: #fffdf8; border: 1px solid #d8cec0; border-radius: 16px; padding: 22px; margin-bottom: 16px; }
+.settings { display: grid; gap: 14px; }
+label { display: grid; gap: 6px; font-size: 12px; font-weight: 650; }
+.actions { display: flex; gap: 8px; }
+.status { color: #4f6b52; font-size: 13px; }
+.error { color: #9b2d28; font-size: 13px; }
+.fine { font-size: 12px; color: #716a72; }
+.disabled-card { border: 1px dashed #cfc5b6; border-radius: 12px; padding: 16px; display: grid; gap: 6px; margin: 14px 0; }
+.disabled-card span { font-size: 13px; color: #716a72; }
+.switch { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 18px 0; }
+.switch input { width: auto; }
+pre { overflow: auto; max-height: 240px; background: #f0ebe2; padding: 12px; border-radius: 10px; font-size: 12px; }
+footer { border-top: 1px solid #d8cec0; margin-top: 30px; padding-top: 14px; font-size: 11px; color: #716a72; }

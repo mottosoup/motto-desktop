@@ -11,3 +11,4 @@ cache/
 release/
 
 *.tsbuildinfo
+apps/desktop/src-tauri/gen/
