@@ -1,0 +1,9 @@
+{
+  "name": "motto",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test"
+  }
+}

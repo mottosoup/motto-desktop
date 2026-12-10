@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/*
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@scure/base@2.5.1'
+onlyBuiltDependencies:
+  - esbuild
