@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 4321",
     "test": "vitest run --passWithNoTests",
-    "e2e:free": "tsx e2e-free.mjs"
+    "e2e:free": "tsx e2e-free.mjs",
+    "e2e:paid": "tsx e2e-paid.mjs"
   },
   "dependencies": {
     "@motto/protocol": "workspace:*",

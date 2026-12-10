@@ -38,3 +38,9 @@ cd .. && pnpm --filter @motto/pwa e2e:free
 ```
 
 Starts a local Anvil chain, deploys MottoMarket, publishes a signed free chapter, serves its manifest/content through a local Arweave-compatible gateway, and verifies rendering in Chromium. The screenshot is written to `/tmp/motto-pwa-free.png`.
+
+```bash
+pnpm --filter @motto/pwa e2e:paid
+```
+
+Covers external-wallet purchase, agent key release, HPKE unwrap, content decryption, and rendering. Screenshot: `/tmp/motto-pwa-paid.png`.
