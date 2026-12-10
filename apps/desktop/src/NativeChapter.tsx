@@ -42,7 +42,7 @@ type Purchase = {
 
 export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: () => void }) {
   const { address } = useAccount();
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: sei.id });
   const { data: walletClient } = useWalletClient();
   const [contentUrl, setContentUrl] = useState("");
   const [status, setStatus] = useState("");
@@ -51,6 +51,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
   const readRef = useRef("");
 
   const chapterQuery = useReadContract({
+    chainId: sei.id,
     address: marketAddress,
     abi: mottoMarketAbi,
     functionName: "getChapter",
@@ -60,6 +61,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
   const chapter = chapterQuery.data as Chapter | undefined;
 
   const purchaseQuery = useReadContract({
+    chainId: sei.id,
     address: marketAddress,
     abi: mottoMarketAbi,
     functionName: "getPurchase",

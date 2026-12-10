@@ -46,7 +46,7 @@ export function ChapterPage() {
   const { chapterId: rawId } = useParams();
   const chapterId = rawId as Hex | undefined;
   const { address } = useAccount();
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: sei.id });
   const { data: walletClient } = useWalletClient();
   const [contentUrl, setContentUrl] = useState("");
   const [status, setStatus] = useState("");
@@ -55,6 +55,7 @@ export function ChapterPage() {
   const readRef = useRef("");
 
   const chapterQuery = useReadContract({
+    chainId: sei.id,
     address: marketAddress,
     abi: mottoMarketAbi,
     functionName: "getChapter",
@@ -64,6 +65,7 @@ export function ChapterPage() {
   const chapter = chapterQuery.data as Chapter | undefined;
 
   const purchaseQuery = useReadContract({
+    chainId: sei.id,
     address: marketAddress,
     abi: mottoMarketAbi,
     functionName: "getPurchase",
