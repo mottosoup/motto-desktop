@@ -19,7 +19,10 @@ async fn chain_status(proxy: String, rpc_url: String) -> Result<ChainStatus, Str
     let rpc = SeiRpc::new(&rpc_url, tor);
     Ok(ChainStatus {
         chain_id: rpc.chain_id().await.map_err(|error| error.to_string())?,
-        block_number: rpc.block_number().await.map_err(|error| error.to_string())?,
+        block_number: rpc
+            .block_number()
+            .await
+            .map_err(|error| error.to_string())?,
     })
 }
 
@@ -33,7 +36,11 @@ async fn arweave_get(proxy: String, gateway: String, tx_id: String) -> Result<St
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![tor_status, chain_status, arweave_get])
+        .invoke_handler(tauri::generate_handler![
+            tor_status,
+            chain_status,
+            arweave_get
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Motto");
 }
