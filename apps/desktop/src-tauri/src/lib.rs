@@ -11,6 +11,13 @@ struct ChainStatus {
     block_number: String,
 }
 
+#[derive(Serialize)]
+struct AgentStatus {
+    configured: bool,
+    address: Option<String>,
+    updated_at: Option<u64>,
+}
+
 #[tauri::command]
 async fn tor_status(proxy: String) -> Result<motto_core::TorStatus, String> {
     let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
@@ -50,6 +57,34 @@ async fn arweave_get_base64(
         .await
         .map_err(|error| error.to_string())?;
     Ok(STANDARD.encode(bytes))
+}
+
+#[tauri::command]
+fn agent_status() -> Result<AgentStatus, String> {
+    let path = dirs::home_dir()
+        .ok_or_else(|| "home directory unavailable".to_string())?
+        .join(".motto")
+        .join("agent-descriptor.json");
+    let raw = match std::fs::read_to_string(&path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(AgentStatus {
+                configured: false,
+                address: None,
+                updated_at: None,
+            });
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+    let value: Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+    Ok(AgentStatus {
+        configured: true,
+        address: value
+            .get("address")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        updated_at: value.get("updatedAt").and_then(Value::as_u64),
+    })
 }
 
 #[tauri::command]
@@ -122,6 +157,7 @@ pub fn run() {
             arweave_get_base64,
             arweave_post,
             sei_rpc,
+            agent_status,
             check_update,
             download_release
         ])

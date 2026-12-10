@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WalletButton } from "./WalletButton.js";
 import { NativeChapter } from "./NativeChapter.js";
@@ -11,6 +11,7 @@ type Tab = "reader" | "publisher" | "agent" | "library";
 type TorStatus = { IsTor: boolean; IP: string };
 type ChainStatus = { chain_id: string; block_number: string };
 type UpdateAsset = { url: string; sha256: string; size: number };
+type AgentStatus = { configured: boolean; address: string | null; updated_at: number | null };
 type UpdateInfo = {
   available: boolean;
   current_version: string;
@@ -28,7 +29,7 @@ export function App() {
   const [chain, setChain] = useState<ChainStatus | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [publicAgent, setPublicAgent] = useState(false);
+  const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [txId, setTxId] = useState("");
   const [result, setResult] = useState("");
   const [chapterInput, setChapterInput] = useState("");
@@ -38,6 +39,18 @@ export function App() {
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
   const [downloaded, setDownloaded] = useState("");
+
+  async function refreshAgentStatus() {
+    try {
+      setAgentStatus(await invoke<AgentStatus>("agent_status"));
+    } catch {
+      setAgentStatus({ configured: false, address: null, updated_at: null });
+    }
+  }
+
+  useEffect(() => {
+    void refreshAgentStatus();
+  }, []);
 
   function update(key: keyof DesktopSettings, value: string) {
     const next = { ...settings, [key]: value };
@@ -269,18 +282,21 @@ export function App() {
         <section className="panel">
           <h2>Public agent</h2>
           <p>Accept offers from publishers, release chapter keys, and earn 5% on fulfilled sales.</p>
-          <label className="switch">
-            <input type="checkbox" checked={publicAgent} onChange={(event) => setPublicAgent(event.target.checked)} />
-            <span>Become a public agent</span>
-          </label>
-          <p className="fine">
-            Status: {publicAgent ? "probation" : "publisher only"} · Capacity: automatic · The agent engine is the
-            next milestone.
-          </p>
-          <div className="disabled-card">
-            <strong>Agent engine</strong>
-            <span>Watch Sei → apply/accept → wrap key → release</span>
+          <div className="update-card">
+            <strong>
+              {agentStatus?.configured ? `Descriptor found · ${agentStatus.address ?? "unknown"}` : "No local agent descriptor"}
+            </strong>
+            <span>
+              {agentStatus?.configured
+                ? "The native app can see the agent identity, but the agent service runs as a separate process."
+                : "Create an agent descriptor with the agent service, then refresh."}
+            </span>
+            <button onClick={refreshAgentStatus}>Refresh agent status</button>
           </div>
+          <p className="fine">
+            Run the agent service separately: <code>pnpm --filter @motto/agent dev</code>. It watches Sei,
+            applies to offers, releases wrapped keys, and handles rewraps.
+          </p>
         </section>
       ) : null}
 
