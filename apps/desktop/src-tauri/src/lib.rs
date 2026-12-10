@@ -127,10 +127,16 @@ fn start_agent(
         return Err("agent service already running".into());
     }
     let binary = if launch.binary == "bundled" {
-        app.path()
+        let resource = app
+            .path()
             .resource_dir()
             .map_err(|error| error.to_string())?
-            .join("motto-agent")
+            .join("motto-agent");
+        if resource.exists() {
+            resource
+        } else {
+            std::path::PathBuf::from("motto-agent")
+        }
     } else {
         std::path::PathBuf::from(&launch.binary)
     };
