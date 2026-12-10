@@ -2,7 +2,10 @@ packages:
   - packages/*
   - apps/*
 allowBuilds:
+  bufferutil: true
   esbuild: true
+  keccak: true
+  utf-8-validate: true
 minimumReleaseAgeExclude:
   - '@scure/base@2.5.1'
 onlyBuiltDependencies:

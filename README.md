@@ -16,7 +16,7 @@ Motto is a non-custodial comics marketplace built on Sei and Arweave:
 
 Design and implementation are pre-alpha. There is no production deployment, no real-money use, and no public release.
 
-The Sei contracts and tests are now in `contracts/`. The desktop client, PWA, and agent are in progress.
+The Sei contracts and tests are in `contracts/`. The Reader PWA is in `apps/pwa/`. The native desktop client and agent are in progress.
 
 ## Wallet and privacy
 

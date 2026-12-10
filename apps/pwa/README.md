@@ -1,0 +1,30 @@
+# Motto Reader PWA
+
+Reader-only PWA for Motto V1.
+
+## Run
+
+```bash
+cp .env.example .env
+pnpm install
+pnpm --filter @motto/pwa dev
+```
+
+Required environment:
+
+- `VITE_SEI_CHAIN_ID` — `1329` mainnet or `1328` testnet
+- `VITE_SEI_RPC_URL` — Sei EVM RPC
+- `VITE_MOTTO_MARKET_ADDRESS` — deployed MottoMarket address
+- `VITE_ARWEAVE_GATEWAY` — Arweave gateway
+
+## Scope
+
+- External wallets only
+- No wallet creation
+- Free chapters without a wallet
+- Paid chapters require an external wallet and agent key release
+- No discovery feed
+- No privacy claim; ordinary HTTPS
+- Local library and HPKE private keys stored in the browser
+
+The PWA cannot decrypt a paid chapter without the local HPKE key. Rewrap support is in the native client and agent work.

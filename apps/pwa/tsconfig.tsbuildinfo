@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/arweave.ts","./src/config.ts","./src/keystore.ts","./src/library.ts","./src/main.tsx","./src/vite-env.d.ts","./src/components/WalletButton.tsx","./src/pages/Chapter.tsx","./src/pages/Home.tsx","./src/pages/Library.tsx"],"version":"5.9.3"}
