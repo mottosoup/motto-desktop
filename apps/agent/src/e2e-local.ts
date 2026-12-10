@@ -134,6 +134,7 @@ async function main() {
     });
     await pub.waitForTransactionReceipt({ hash: purchaseHash });
 
+    if (manifest.type !== "motto.chapter.paid") throw new Error("expected paid manifest");
     const grant = manifest.agents[0]!;
     const sealedGrant = unpackWrappedKey(base64UrlDecode(grant.keyGrant));
     const chapterKey = await openWithPrivateKey({
