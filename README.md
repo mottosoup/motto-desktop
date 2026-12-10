@@ -14,7 +14,7 @@ Motto is a non-custodial comics marketplace built on Sei and Arweave:
 
 ## Status
 
-Design and implementation are pre-alpha. A Sei testnet deployment exists at `0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999` (chain `1328`). There is no mainnet deployment, no real-money use, and no signed public release.
+Design and implementation are pre-alpha. A Sei testnet deployment exists at `0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999` (chain `1328`). There is no mainnet deployment and no real-money use. A pre-alpha signed public release is available at https://github.com/mottosoup/motto-desktop/releases/tag/v0.1.1.
 
 The Sei contracts and invariant tests are in `contracts/`. The Reader PWA is in `apps/pwa/`. The native desktop client is in `apps/desktop/`. The public agent service is in `apps/agent/`. Signed release handling is documented in [docs/RELEASE.md](docs/RELEASE.md).
 

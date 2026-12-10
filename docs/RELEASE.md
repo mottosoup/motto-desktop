@@ -8,7 +8,7 @@ Motto updates are distributed as public GitHub Releases and verified with a pinn
 - `update.sig` — base64 Ed25519 signature over the exact `update.json` bytes
 - platform binary — for example `Motto_0.1.0_amd64.deb`
 
-The app fetches the GitHub API and assets through Tor. It verifies the manifest signature, version, platform, size, and SHA-256 before saving the asset. Installation is manual.
+The current pre-alpha release is `v0.1.1`. The app fetches the GitHub API and assets through Tor. It verifies the manifest signature, version, platform, size, and SHA-256 before saving the asset. Installation is manual.
 
 ## Release key
 
