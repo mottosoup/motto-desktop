@@ -27,6 +27,15 @@ bash scripts/testnet-smoke.sh
 
 The smoke check asserts chain `1328`, contract code, `MAX_AGENTS`, and `AGENT_BPS`.
 
+## Local full-flow check
+
+```bash
+cd contracts && forge build
+cd .. && PATH="$HOME/.foundry/bin:$PATH" pnpm --filter @motto/agent e2e:local
+```
+
+The local E2E starts Anvil on chain `1328`, deploys the contract, publishes a paid chapter, purchases it, releases the key, and verifies entitlement.
+
 ## Client validation
 
 Set the deployed address in:

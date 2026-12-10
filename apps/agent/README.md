@@ -26,6 +26,13 @@ Optional:
 - `MOTTO_MAX_OFFERS_PER_HOUR`
 - `MOTTO_CAPACITY_UNITS`
 
+## Local full-flow E2E
+
+```bash
+cd contracts && forge build
+cd .. && PATH="$HOME/.foundry/bin:$PATH" pnpm --filter @motto/agent e2e:local
+```
+
 ## Run
 
 ```bash
