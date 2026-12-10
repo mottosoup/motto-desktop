@@ -1,5 +1,7 @@
-use motto_core::{SeiRpc, TorClient};
+use motto_core::{SeiRpc, TorClient, UpdateAsset, UpdateInfo};
 use serde::Serialize;
+
+const RELEASE_KEY: &str = include_str!("../release-key.pub");
 
 #[derive(Serialize)]
 struct ChainStatus {
@@ -33,13 +35,52 @@ async fn arweave_get(proxy: String, gateway: String, tx_id: String) -> Result<St
     tor.get_text(&url).await.map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+async fn check_update(proxy: String) -> Result<UpdateInfo, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    motto_core::check_for_update(
+        &tor,
+        "mottosoup/motto-desktop",
+        env!("CARGO_PKG_VERSION"),
+        platform(),
+        RELEASE_KEY.trim(),
+    )
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn download_release(proxy: String, asset: UpdateAsset) -> Result<String, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let directory = dirs::download_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("motto-updates");
+    motto_core::download_update(&tor, &asset, &directory)
+        .await
+        .map(|path| path.display().to_string())
+        .map_err(|error| error.to_string())
+}
+
+fn platform() -> &'static str {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("linux", "x86_64") => "linux-x86_64",
+        ("linux", "aarch64") => "linux-aarch64",
+        ("macos", "x86_64") => "macos-x86_64",
+        ("macos", "aarch64") => "macos-aarch64",
+        ("windows", "x86_64") => "windows-x86_64",
+        _ => "unsupported",
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             tor_status,
             chain_status,
-            arweave_get
+            arweave_get,
+            check_update,
+            download_release
         ])
         .run(tauri::generate_context!())
         .expect("error while running Motto");

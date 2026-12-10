@@ -4,6 +4,16 @@ import { invoke } from "@tauri-apps/api/core";
 type Tab = "reader" | "publisher" | "agent";
 type TorStatus = { IsTor: boolean; IP: string };
 type ChainStatus = { chain_id: string; block_number: string };
+type UpdateAsset = { url: string; sha256: string; size: number };
+type UpdateInfo = {
+  available: boolean;
+  current_version: string;
+  version: string;
+  min_supported: string;
+  notes: string;
+  release_url: string;
+  asset: UpdateAsset | null;
+};
 
 const defaults = {
   proxy: "socks5h://127.0.0.1:9050",
@@ -31,6 +41,10 @@ export function App() {
   const [txId, setTxId] = useState("");
   const [result, setResult] = useState("");
   const [chapterId, setChapterId] = useState("");
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateStatus, setUpdateStatus] = useState("");
+  const [updateError, setUpdateError] = useState("");
+  const [downloaded, setDownloaded] = useState("");
 
   function update(key: keyof typeof defaults, value: string) {
     const next = { ...settings, [key]: value };
@@ -66,6 +80,43 @@ export function App() {
       setChain(null);
       setStatus("");
       setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function checkUpdate() {
+    setUpdateError("");
+    setDownloaded("");
+    setUpdateStatus("Checking signed GitHub release through Tor…");
+    try {
+      const value = await invoke<UpdateInfo>("check_update", { proxy: settings.proxy });
+      setUpdateInfo(value);
+      setUpdateStatus(
+        value.available
+          ? `Version ${value.version} is available.`
+          : `You are current on ${value.current_version}.`,
+      );
+    } catch (cause) {
+      setUpdateInfo(null);
+      setUpdateStatus("");
+      setUpdateError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function downloadUpdate() {
+    if (!updateInfo?.asset) return;
+    setUpdateError("");
+    setDownloaded("");
+    setUpdateStatus("Downloading and verifying through Tor…");
+    try {
+      const path = await invoke<string>("download_release", {
+        proxy: settings.proxy,
+        asset: updateInfo.asset,
+      });
+      setDownloaded(path);
+      setUpdateStatus("Download verified. Install it yourself when ready.");
+    } catch (cause) {
+      setUpdateStatus("");
+      setUpdateError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
@@ -107,6 +158,33 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      <section className="panel">
+        <h2>Updates</h2>
+        <p>
+          Update checks and downloads go through Tor. The manifest must be signed by the offline Motto
+          release key, and the asset hash is verified before the file is saved. Nothing installs silently.
+        </p>
+        <div className="actions">
+          <button onClick={checkUpdate}>Check signed release</button>
+          {updateInfo?.asset ? (
+            <button onClick={downloadUpdate}>Download verified asset</button>
+          ) : null}
+          <a className="text-link" href={updateInfo?.release_url ?? "https://github.com/mottosoup/motto-desktop/releases"}>
+            Manual release page
+          </a>
+        </div>
+        {updateStatus ? <p className="status">{updateStatus}</p> : null}
+        {updateError ? <p className="error">{updateError}</p> : null}
+        {updateInfo?.available ? (
+          <div className="update-card">
+            <strong>{updateInfo.version}</strong>
+            <span>{updateInfo.notes}</span>
+            {updateInfo.asset ? <span>{Math.round(updateInfo.asset.size / 1024 / 1024)} MB</span> : null}
+            {downloaded ? <code>{downloaded}</code> : null}
+          </div>
+        ) : null}
+      </section>
 
       <section className="settings">
         <h2>Tor-only connection</h2>

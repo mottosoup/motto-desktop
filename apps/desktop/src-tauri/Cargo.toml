@@ -15,5 +15,6 @@ tauri-build = { version = "2", features = [] }
 motto-core = { path = "../../../crates/motto-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+dirs = "6"
 tauri = { version = "2", features = [] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

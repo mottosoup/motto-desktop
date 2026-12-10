@@ -21,6 +21,7 @@ import {
 import { base64UrlEncode, concatBytes, randomBytes } from "../src/encoding.js";
 import { hexToBytes, keccak256, stringToHex, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { agentDescriptorHash, signAgentDescriptor, verifyAgentDescriptor } from "../src/agent.js";
 
 const account = privateKeyToAccount(
   "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d",
@@ -219,9 +220,6 @@ describe("hpke persistence", () => {
   });
 });
 
-
-import { privateKeyToAccount } from "viem/accounts";
-import { agentDescriptorHash, signAgentDescriptor, verifyAgentDescriptor } from "../src/agent.js";
 
 describe("agent descriptor", () => {
   it("signs and verifies without trusting the hash field", async () => {
