@@ -8,7 +8,9 @@
     "dev": "tsx src/index.ts",
     "test": "vitest run --passWithNoTests",
     "e2e:local": "tsx src/e2e-local.ts",
-    "e2e:testnet": "tsx src/e2e-testnet.ts"
+    "e2e:testnet": "tsx src/e2e-testnet.ts",
+    "bundle": "node build.mjs",
+    "binary": "bash build-binary.sh"
   },
   "dependencies": {
     "@motto/protocol": "workspace:*",
@@ -19,6 +21,9 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@yao-pkg/pkg": "^6.26.3",
+    "esbuild": "^0.28.2",
+    "postject": "1.0.0-alpha.6",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"

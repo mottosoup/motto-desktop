@@ -32,7 +32,7 @@ export function App() {
   const [error, setError] = useState("");
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [agentProcess, setAgentProcess] = useState<AgentProcessStatus | null>(null);
-  const [agentBinary, setAgentBinary] = useState("motto-agent");
+  const [agentBinary, setAgentBinary] = useState("bundled");
   const [agentKey, setAgentKey] = useState("");
   const [agentDescriptorTx, setAgentDescriptorTx] = useState("");
   const [agentJwkFile, setAgentJwkFile] = useState("");
@@ -338,7 +338,7 @@ export function App() {
           </div>
           <label>
             Agent binary
-            <input value={agentBinary} onChange={(event) => setAgentBinary(event.target.value)} placeholder="motto-agent" />
+            <input value={agentBinary} onChange={(event) => setAgentBinary(event.target.value)} placeholder="bundled or /path/to/motto-agent" />
           </label>
           <label>
             Agent private key

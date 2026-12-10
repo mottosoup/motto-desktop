@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 const RELEASE_KEY: &str = include_str!("../release-key.pub");
 
@@ -117,12 +117,24 @@ fn agent_process_status(state: State<AgentProcess>) -> AgentProcessStatus {
 }
 
 #[tauri::command]
-fn start_agent(state: State<AgentProcess>, launch: AgentLaunch) -> Result<(), String> {
+fn start_agent(
+    app: AppHandle,
+    state: State<AgentProcess>,
+    launch: AgentLaunch,
+) -> Result<(), String> {
     let mut slot = state.0.lock().map_err(|error| error.to_string())?;
     if slot.is_some() {
         return Err("agent service already running".into());
     }
-    let mut command = Command::new(&launch.binary);
+    let binary = if launch.binary == "bundled" {
+        app.path()
+            .resource_dir()
+            .map_err(|error| error.to_string())?
+            .join("motto-agent")
+    } else {
+        std::path::PathBuf::from(&launch.binary)
+    };
+    let mut command = Command::new(binary);
     command
         .env("SEI_RPC_URL", &launch.rpc_url)
         .env("MOTTO_MARKET_ADDRESS", &launch.contract)

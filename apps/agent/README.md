@@ -33,6 +33,14 @@ cd contracts && forge build
 cd .. && PATH="$HOME/.foundry/bin:$PATH" pnpm --filter @motto/agent e2e:local
 ```
 
+## Standalone binary
+
+```bash
+pnpm --filter @motto/agent binary
+```
+
+This writes the sidecar used by the native desktop package.
+
 ## Live testnet E2E
 
 ```bash

@@ -14,3 +14,5 @@ release/
 apps/desktop/src-tauri/gen/
 
 contracts/broadcast/
+
+apps/desktop/src-tauri/binaries/
