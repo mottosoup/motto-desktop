@@ -9,3 +9,5 @@ cache/
 .DS_Store
 *.log
 release/
+
+*.tsbuildinfo
