@@ -29,3 +29,12 @@ Required environment:
 - Local library and HPKE private keys stored in the browser
 
 The PWA cannot decrypt a paid chapter without the local HPKE key. Rewrap support is in the native client and agent work.
+
+## Browser E2E
+
+```bash
+cd contracts && forge build
+cd .. && pnpm --filter @motto/pwa e2e:free
+```
+
+Starts a local Anvil chain, deploys MottoMarket, publishes a signed free chapter, serves its manifest/content through a local Arweave-compatible gateway, and verifies rendering in Chromium. The screenshot is written to `/tmp/motto-pwa-free.png`.

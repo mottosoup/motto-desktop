@@ -4,6 +4,7 @@ import { useAccount, usePublicClient, useReadContract, useWalletClient } from "w
 import { formatEther, hexToBytes, sha256, type Hex } from "viem";
 import {
   computeChapterId,
+  contentMime,
   contentAd,
   decryptContent,
   generateHpkeKeyPair,
@@ -98,7 +99,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
     const bytes = await fetchBytes(content);
     const hash = sha256(bytes);
     if (hash !== expectedHash) throw new Error("content hash mismatch");
-    const blob = new Blob([bytes as BlobPart]);
+    const blob = new Blob([bytes as BlobPart], { type: contentMime(bytes) });
     setContentUrl(URL.createObjectURL(blob));
     saveLibraryItem({
       chapterId: chapterId!,
@@ -144,7 +145,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
       });
       const plaintext = decryptContent({ ciphertext, key, ad });
       if (sha256(plaintext) !== manifest.plaintextHash) throw new Error("plaintext hash mismatch");
-      const blob = new Blob([plaintext as BlobPart]);
+      const blob = new Blob([plaintext as BlobPart], { type: contentMime(plaintext) });
       setContentUrl(URL.createObjectURL(blob));
       setStatus("");
       saveLibraryItem({
