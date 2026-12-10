@@ -784,7 +784,7 @@ Operational:
 
 ## 13. Updates and distribution
 
-The public release repository is `mottosoup/motto-desktop`. The build source remains private until the project is ready to open source.
+The public implementation repository is `mottosoup/motto-desktop`. The contract, protocol, PWA, desktop, and agent sources are public.
 
 V1 auto-update:
 

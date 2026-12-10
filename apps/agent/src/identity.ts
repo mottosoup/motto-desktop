@@ -42,6 +42,7 @@ async function loadOrCreateDescriptor(
   try {
     const descriptor = AgentDescriptorSchema.parse(JSON.parse(await readFile(config.descriptorFile, "utf8")));
     if (descriptor.address.toLowerCase() !== account.address.toLowerCase()) throw new Error("descriptor address");
+    if (base64UrlEncode(pair.publicKey) !== descriptor.hpkePublicKey) throw new Error("descriptor key mismatch");
     if (!(await verifyAgentDescriptor(descriptor))) throw new Error("descriptor signature");
     return descriptor;
   } catch (error) {
