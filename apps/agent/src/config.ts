@@ -17,7 +17,8 @@ const ConfigSchema = z.object({
   maxConcurrentReleases: z.coerce.number().int().positive(),
   maxOffersPerHour: z.coerce.number().int().positive(),
   capacityUnits: z.coerce.number().int().positive(),
-  descriptorTx: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  descriptorTx: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
+  arweaveJwkFile: z.string().min(1),
 });
 
 export type AgentConfig = z.infer<typeof ConfigSchema>;
@@ -39,5 +40,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
     maxOffersPerHour: env.MOTTO_MAX_OFFERS_PER_HOUR ?? "20",
     capacityUnits: env.MOTTO_CAPACITY_UNITS ?? "1",
     descriptorTx: env.AGENT_DESCRIPTOR_TX,
+    arweaveJwkFile: env.AGENT_ARWEAVE_JWK_FILE ?? join(homedir(), ".motto", "agent-arweave.json"),
   });
 }

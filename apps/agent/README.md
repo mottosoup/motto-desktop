@@ -9,7 +9,7 @@ SEI_RPC_URL=https://evm-rpc.sei-apis.com
 MOTTO_MARKET_ADDRESS=0x...
 AGENT_PRIVATE_KEY=0x...
 MOTTO_TOR_PROXY=socks5h://127.0.0.1:9050
-AGENT_DESCRIPTOR_TX=<43-character Arweave descriptor id>
+AGENT_ARWEAVE_JWK_FILE=~/.motto/agent-arweave.json
 ```
 
 Optional:
@@ -18,6 +18,7 @@ Optional:
 - `MOTTO_ARWEAVE_GATEWAY`
 - `AGENT_HPKE_KEY_FILE` — default `~/.motto/agent-hpke.json`
 - `AGENT_DESCRIPTOR_FILE` — default `~/.motto/agent-descriptor.json`
+- `AGENT_ARWEAVE_JWK_FILE` — default `~/.motto/agent-arweave.json`
 - `MOTTO_FROM_BLOCK`
 - `MOTTO_POLL_MS`
 - `MOTTO_MAX_CHAPTERS`
@@ -31,6 +32,8 @@ Optional:
 pnpm --filter @motto/agent dev
 pnpm --filter @motto/agent dev -- --once
 ```
+
+On startup the agent publishes its signed descriptor to Arweave when `AGENT_DESCRIPTOR_TX` is not set, then applies to offers with that descriptor transaction.
 
 The agent:
 

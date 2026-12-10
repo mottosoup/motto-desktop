@@ -14,6 +14,7 @@ import {
 import type { LocalAccount } from "viem";
 import { z } from "zod";
 import type { AgentConfig } from "./config.js";
+import { descriptorTxBytes, publishDescriptor } from "./arweave.js";
 
 const KeyFileSchema = z.object({
   publicKey: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
@@ -67,5 +68,8 @@ async function loadOrCreateDescriptor(
 export async function loadIdentity(config: AgentConfig, account: LocalAccount) {
   const pair = await loadOrCreateHpke(config);
   const descriptor = await loadOrCreateDescriptor(config, account, pair);
-  return { pair, descriptor };
+  const descriptorTxId = config.descriptorTx
+    ? descriptorTxBytes(config.descriptorTx)
+    : await publishDescriptor(config, descriptor);
+  return { pair, descriptor, descriptorTxId };
 }
