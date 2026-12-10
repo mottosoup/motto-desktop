@@ -53,6 +53,15 @@ async fn arweave_get_base64(
 }
 
 #[tauri::command]
+async fn arweave_post(proxy: String, gateway: String, body: String) -> Result<String, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let url = format!("{}/tx", gateway.trim_end_matches('/'));
+    tor.post_json(&url, &body)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 async fn sei_rpc(
     proxy: String,
     rpc_url: String,
@@ -111,6 +120,7 @@ pub fn run() {
             chain_status,
             arweave_get,
             arweave_get_base64,
+            arweave_post,
             sei_rpc,
             check_update,
             download_release

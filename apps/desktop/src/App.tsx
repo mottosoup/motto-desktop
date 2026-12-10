@@ -2,6 +2,7 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WalletButton } from "./WalletButton.js";
 import { NativeChapter } from "./NativeChapter.js";
+import { Publisher } from "./Publisher.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
 import type { Hex } from "viem";
 
@@ -235,20 +236,7 @@ export function App() {
         )
       ) : null}
 
-      {tab === "publisher" ? (
-        <section className="panel">
-          <h2>Publisher</h2>
-          <p>
-            Publish paid or free chapters. The publisher app selects agents automatically; the publisher only
-            opts in to being a public agent.
-          </p>
-          <div className="disabled-card">
-            <strong>Publisher flow</strong>
-            <span>Encrypt → upload → offer → grants → manifest → Sei publish</span>
-          </div>
-          <p className="fine">The contract and protocol primitives are implemented. Native signing and upload are next.</p>
-        </section>
-      ) : null}
+      {tab === "publisher" ? <Publisher /> : null}
 
       {tab === "agent" ? (
         <section className="panel">
