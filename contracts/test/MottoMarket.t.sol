@@ -268,6 +268,16 @@ contract MottoMarketTest is Test {
         assertEq(withdrawnHash, bytes32(0));
     }
 
+    function testApplyRequiresDescriptorTransaction() public {
+        bytes32 offerId = keccak256("offer");
+        vm.prank(publisher);
+        market.openAgentOffer(offerId, keccak256("chapter"), 1 ether, 5, uint64(block.timestamp + 1 days));
+
+        vm.prank(agentA);
+        vm.expectRevert("descriptor tx");
+        market.applyForAgentOffer(offerId, keccak256("descriptor"), bytes32(0), 3);
+    }
+
     function testCannotWithdrawAfterChapterPublished() public {
         bytes32 offerId = keccak256("offer");
         bytes32 chapterId = _publishPaid(1, 1 ether);
