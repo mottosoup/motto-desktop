@@ -239,3 +239,51 @@ describe("agent descriptor", () => {
     expect(agentDescriptorHash(descriptor)).toMatch(/^0x[0-9a-f]{64}$/);
   });
 });
+
+import { buildFreeManifest, buildPaidManifest, preparePaidContent } from "../src/publish.js";
+import { privateKeyToAccount as publisherAccount } from "viem/accounts";
+
+describe("publisher manifests", () => {
+  it("builds a signed paid manifest with an agent grant", async () => {
+    const account = publisherAccount(`0x${"22".repeat(32)}`);
+    const agent = await generateHpkeKeyPair();
+    const prepared = preparePaidContent({
+      plaintext: new TextEncoder().encode("page"),
+      chainId: 1328,
+      contract,
+      publisher: account.address,
+      chapterIndex: 1,
+    });
+    const manifest = await buildPaidManifest({
+      publisher: account.address,
+      chapterIndex: 1,
+      title: "Chapter",
+      price: "100",
+      content: "ar://content",
+      prepared,
+      agents: [{ address: `0x${"33".repeat(20)}`, hpkePublicKey: agent.publicKey }],
+      chainId: 1328,
+      contract,
+      account,
+    });
+    expect(manifest.type).toBe("motto.chapter.paid");
+    expect(await verifyManifest(manifest)).toBe(true);
+    expect(manifest.type === "motto.chapter.paid" ? manifest.agents[0]?.keyGrant : "").toBeTruthy();
+  });
+
+  it("builds a signed free manifest without agents", async () => {
+    const account = publisherAccount(`0x${"44".repeat(32)}`);
+    const manifest = await buildFreeManifest({
+      publisher: account.address,
+      chapterIndex: 2,
+      title: "Free",
+      content: "ar://free",
+      plaintext: new TextEncoder().encode("free"),
+      chainId: 1328,
+      contract,
+      account,
+    });
+    expect(manifest.type).toBe("motto.chapter.free");
+    expect(await verifyManifest(manifest)).toBe(true);
+  });
+});
