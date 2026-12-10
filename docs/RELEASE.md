@@ -6,7 +6,7 @@ Motto updates are distributed as public GitHub Releases and verified with a pinn
 
 - `update.json` — signed update manifest
 - `update.sig` — base64 Ed25519 signature over the exact `update.json` bytes
-- platform binary — for example `Motto_0.1.0_amd64.AppImage`
+- platform binary — for example `Motto_0.1.0_amd64.deb`
 
 The app fetches the GitHub API and assets through Tor. It verifies the manifest signature, version, platform, size, and SHA-256 before saving the asset. Installation is manual.
 
@@ -30,10 +30,10 @@ Replace `release-key.pub` only with a signed transition release. Rotating the pi
 ## Build a release
 
 ```bash
-pnpm --filter @motto/desktop tauri build --bundles appimage
+pnpm --filter @motto/desktop tauri build --bundles deb
 RELEASE_SIGNING_KEY="$(cat ~/.motto/release-key.pem)" \
   bash scripts/release-manifest.sh 0.1.0 \
-  target/release/bundle/appimage/Motto_0.1.0_amd64.AppImage \
+  target/release/bundle/deb/Motto_0.1.0_amd64.deb \
   release "Motto 0.1.0" linux-x86_64
 ```
 
