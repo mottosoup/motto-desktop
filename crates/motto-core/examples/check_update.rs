@@ -2,7 +2,9 @@ use motto_core::{check_for_update, download_update, TorClient};
 
 #[tokio::main]
 async fn main() {
-    let proxy = std::env::args().nth(1).unwrap_or_else(|| "socks5h://127.0.0.1:9050".into());
+    let proxy = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "socks5h://127.0.0.1:9050".into());
     let tor = TorClient::new(&proxy).expect("tor client");
     let info = check_for_update(
         &tor,
