@@ -5,6 +5,7 @@ import {
   agentDescriptorHash,
   mottoMarketAbi,
   randomBytes,
+  selectAgentPortfolio,
   verifyAgentDescriptor,
   type AgentDescriptor,
 } from "@motto/protocol";
@@ -106,8 +107,52 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     }
   }
 
-  function useApplications() {
-    onAgents(applications.slice(0, Number(slots)).map((application) => application.descriptor));
+  async function useApplications() {
+    if (!publicClient) return;
+    setStatus("Scoring applications…");
+    try {
+      const latest = await publicClient.getBlockNumber();
+      const fromBlock = latest > 100_000n ? latest - 100_000n : 0n;
+      const signals = await Promise.all(
+        applications.map(async (application) => {
+          const releases = await publicClient.getContractEvents({
+            address: marketAddress!,
+            abi: mottoMarketAbi,
+            eventName: "KeyReleased",
+            args: { agent: application.agent },
+            fromBlock,
+            toBlock: latest,
+          });
+          return {
+            id: application.agent,
+            releases: releases.length,
+            failures: 0,
+            offers: 1,
+            applications: 1,
+            selections: 0,
+            rewraps: 0,
+            rewrapFailures: 0,
+            latencySamplesMs: [],
+            availability: application.descriptor.availability,
+            distinctPublishers: 1,
+          };
+        }),
+      );
+      const portfolio = selectAgentPortfolio({
+        agents: signals,
+        preferredAgents: Math.min(Number(slots), applications.length),
+      });
+      const selected = portfolio.agents
+        .map((estimate) => applications.find((application) => application.agent === estimate.id))
+        .filter((application): application is Application => Boolean(application));
+      onAgents(selected.map((application) => application.descriptor));
+      setStatus(
+        `Selected ${selected.length} agent(s), predicted ${(portfolio.expectedCoverage * 100).toFixed(1)}% weekly availability.`,
+      );
+    } catch (cause) {
+      setStatus("");
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
   }
 
   return (
