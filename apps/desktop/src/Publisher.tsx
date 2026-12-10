@@ -1,8 +1,18 @@
 import { useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
-import { buildFreeManifest, manifestHash, mottoMarketAbi, type ChapterManifest } from "@motto/protocol";
+import {
+  AgentDescriptorSchema,
+  buildFreeManifest,
+  buildPaidManifest,
+  manifestHash,
+  mottoMarketAbi,
+  preparePaidContent,
+  selectedAgents,
+  verifyAgentDescriptor,
+  type ChapterManifest,
+} from "@motto/protocol";
 import type { JWKInterface } from "arweave";
-import type { Hex, LocalAccount, WalletClient } from "viem";
+import { parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
 import { arweaveAddress, arweaveIdToBytes32, uploadData } from "./publisher.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { loadSettings } from "./settings.js";
@@ -24,6 +34,9 @@ export function Publisher() {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [chapterIndex, setChapterIndex] = useState("1");
+  const [mode, setMode] = useState<"free" | "paid">("free");
+  const [price, setPrice] = useState("1");
+  const [agentJson, setAgentJson] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [published, setPublished] = useState<{ chapterId: Hex; manifestTxId: string } | null>(null);
@@ -44,7 +57,7 @@ export function Publisher() {
     }
   }
 
-  async function publishFree() {
+  async function publishChapter() {
     setError("");
     setPublished(null);
     if (!hasMarket || !marketAddress) return setError("Set VITE_MOTTO_MARKET_ADDRESS first.");
@@ -54,40 +67,91 @@ export function Publisher() {
     }
     const index = Number(chapterIndex);
     if (!Number.isSafeInteger(index) || index < 0) return setError("Chapter index must be a non-negative integer.");
-    setStatus("Uploading free content to Arweave through Tor…");
+    setStatus("Uploading content to Arweave through Tor…");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const contentTx = await uploadData(jwk, bytes);
-      setStatus("Building and signing the free manifest…");
-      const manifest = await buildFreeManifest({
-        publisher: address,
-        chapterIndex: index,
-        title: title || file.name,
-        content: `ar://${contentTx}`,
-        plaintext: bytes,
-        chainId: sei.id,
-        contract: marketAddress,
-        account: signerFor(address, walletClient),
-      });
-      setStatus("Uploading the signed manifest to Arweave…");
-      const manifestTx = await uploadData(jwk, new TextEncoder().encode(JSON.stringify(manifest)));
-      setStatus("Publishing the free chapter on Sei…");
-      const hash = await walletClient.writeContract({
-        address: marketAddress,
-        abi: mottoMarketAbi,
-        functionName: "publishFreeChapter",
-        args: [
-          manifest.chapterId as Hex,
-          BigInt(index),
-          arweaveIdToBytes32(manifestTx),
-          manifestHash(manifest as ChapterManifest),
-          manifest.contentHash as Hex,
-        ],
-        chain: sei,
-      });
+      let manifest: ChapterManifest;
+      let manifestTx: string;
+      if (mode === "free") {
+        const contentTx = await uploadData(jwk, bytes);
+        setStatus("Building and signing the free manifest…");
+        manifest = await buildFreeManifest({
+          publisher: address,
+          chapterIndex: index,
+          title: title || file.name,
+          content: `ar://${contentTx}`,
+          plaintext: bytes,
+          chainId: sei.id,
+          contract: marketAddress,
+          account: signerFor(address, walletClient),
+        });
+        setStatus("Uploading the signed manifest to Arweave…");
+        manifestTx = await uploadData(jwk, new TextEncoder().encode(JSON.stringify(manifest)));
+      } else {
+        const descriptors = (JSON.parse(agentJson) as unknown[]).map((value) =>
+          AgentDescriptorSchema.parse(value),
+        );
+        for (const descriptor of descriptors) {
+          if (!(await verifyAgentDescriptor(descriptor))) throw new Error("Agent descriptor signature invalid");
+        }
+        const agents = selectedAgents(descriptors);
+        if (agents.length === 0 || agents.length > 5) throw new Error("Provide 1–5 agent descriptors.");
+        const prepared = preparePaidContent({
+          plaintext: bytes,
+          chainId: sei.id,
+          contract: marketAddress,
+          publisher: address,
+          chapterIndex: index,
+        });
+        const contentTx = await uploadData(jwk, prepared.ciphertext);
+        setStatus("Building and signing the paid manifest…");
+        manifest = await buildPaidManifest({
+          publisher: address,
+          chapterIndex: index,
+          title: title || file.name,
+          price: parseEther(price).toString(),
+          content: `ar://${contentTx}`,
+          prepared,
+          agents,
+          chainId: sei.id,
+          contract: marketAddress,
+          account: signerFor(address, walletClient),
+        });
+        setStatus("Uploading the signed manifest to Arweave…");
+        manifestTx = await uploadData(jwk, new TextEncoder().encode(JSON.stringify(manifest)));
+      }
+      setStatus("Publishing the chapter on Sei…");
+      const common = [
+        manifest.chapterId as Hex,
+        BigInt(index),
+        arweaveIdToBytes32(manifestTx),
+        manifestHash(manifest),
+      ] as const;
+      const hash =
+        manifest.type === "motto.chapter.free"
+          ? await walletClient.writeContract({
+              address: marketAddress,
+              abi: mottoMarketAbi,
+              functionName: "publishFreeChapter",
+              args: [...common, manifest.contentHash as Hex],
+              chain: sei,
+            })
+          : await walletClient.writeContract({
+              address: marketAddress,
+              abi: mottoMarketAbi,
+              functionName: "publishPaidChapter",
+              args: [
+                ...common,
+                manifest.contentHash as Hex,
+                manifest.plaintextHash as Hex,
+                parseEther(price),
+                manifest.agents.map((agent) => agent.address as `0x${string}`),
+              ],
+              chain: sei,
+            });
       await publicClient.waitForTransactionReceipt({ hash });
       setPublished({ chapterId: manifest.chapterId as Hex, manifestTxId: manifestTx });
-      setStatus("Free chapter published.");
+      setStatus(`${mode === "free" ? "Free" : "Paid"} chapter published.`);
     } catch (cause) {
       setStatus("");
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -98,9 +162,13 @@ export function Publisher() {
     <section className="panel">
       <h2>Publisher</h2>
       <p>
-        Upload a free chapter as plaintext to Arweave through Tor, sign its manifest with the connected
-        external wallet, then publish it on Sei. Arweave fees are paid by the imported Arweave key.
+        Upload a chapter to Arweave through Tor, sign its manifest with the connected external wallet, then
+        publish it on Sei. Arweave fees are paid by the imported Arweave key.
       </p>
+      <div className="actions">
+        <button className={mode === "free" ? "" : "quiet"} onClick={() => setMode("free")}>Free</button>
+        <button className={mode === "paid" ? "" : "quiet"} onClick={() => setMode("paid")}>Paid</button>
+      </div>
       <label>
         Arweave JWK
         <input type="file" accept="application/json,.json" onChange={(event) => importKey(event.target.files?.[0] ?? null)} />
@@ -118,8 +186,25 @@ export function Publisher() {
         Chapter index
         <input value={chapterIndex} onChange={(event) => setChapterIndex(event.target.value)} inputMode="numeric" />
       </label>
-      <button disabled={!jwk || !file || !address || !walletClient} onClick={publishFree}>
-        Publish free chapter
+      {mode === "paid" ? (
+        <>
+          <label>
+            Price in SEI
+            <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
+          </label>
+          <label>
+            Agent descriptors
+            <textarea
+              value={agentJson}
+              onChange={(event) => setAgentJson(event.target.value)}
+              placeholder='[{"version":1,"type":"motto.agent",...}]'
+              rows={5}
+            />
+          </label>
+        </>
+      ) : null}
+      <button disabled={!jwk || !file || !address || !walletClient} onClick={publishChapter}>
+        Publish {mode} chapter
       </button>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="error">{error}</p> : null}
@@ -130,8 +215,8 @@ export function Publisher() {
         </div>
       ) : null}
       <p className="fine">
-        Paid publishing, open agent offers, and automatic key grants are implemented in the protocol and
-        agent service; the desktop paid-publisher flow is next.
+        Paid publishing currently takes signed agent descriptors directly. Open offers and automatic
+        portfolio selection are implemented in the protocol and agent service; the full offer UI is next.
       </p>
     </section>
   );
