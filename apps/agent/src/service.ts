@@ -106,7 +106,7 @@ export class AgentService {
       functionName: "applications",
       args: [offerId, this.market.account.address],
     });
-    if (existing !== ZERO) return;
+    if (existing[0] !== ZERO) return;
     const offer = await this.market.publicClient.readContract({
       address: this.market.address,
       abi: this.market.abi,
@@ -121,7 +121,12 @@ export class AgentService {
         address: this.market.address,
         abi: this.market.abi,
         functionName: "applyForAgentOffer",
-        args: [offerId, hashDescriptor(this.identity.descriptor), this.config.capacityUnits],
+        args: [
+          offerId,
+          hashDescriptor(this.identity.descriptor),
+          descriptorTxBytes(this.config.descriptorTx),
+          this.config.capacityUnits,
+        ],
       });
       await this.market.publicClient.waitForTransactionReceipt({ hash });
       this.recentApplications.push(now);
@@ -259,4 +264,10 @@ export class AgentService {
 
 function hashDescriptor(descriptor: AgentDescriptor): Hex {
   return agentDescriptorHash(descriptor);
+}
+
+function descriptorTxBytes(value: string): Hex {
+  const bytes = base64UrlDecode(value);
+  if (bytes.length !== 32) throw new Error("agent descriptor tx must be 32 bytes");
+  return bytesToHex(bytes);
 }

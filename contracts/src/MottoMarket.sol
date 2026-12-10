@@ -46,13 +46,19 @@ contract MottoMarket is ReentrancyGuard {
         bool exists;
     }
 
+    struct Application {
+        bytes32 descriptorHash;
+        bytes32 descriptorTxId;
+        uint16 capacityUnits;
+    }
+
     mapping(bytes32 => Chapter) internal chapters;
     mapping(bytes32 => mapping(address => Purchase)) internal purchases;
     mapping(bytes32 => mapping(address => bool)) public authorizedAgent;
     mapping(bytes32 => mapping(address => bool)) public entitlement;
     mapping(address => bytes32[]) internal publisherChapters;
     mapping(bytes32 => Offer) public offers;
-    mapping(bytes32 => mapping(address => bytes32)) public applications;
+    mapping(bytes32 => mapping(address => Application)) public applications;
 
     event ChapterPublished(
         bytes32 indexed chapterId,
@@ -90,7 +96,11 @@ contract MottoMarket is ReentrancyGuard {
         uint64 expiresAt
     );
     event AgentApplied(
-        bytes32 indexed offerId, address indexed agent, bytes32 agentDescriptorHash, uint16 capacityUnits
+        bytes32 indexed offerId,
+        address indexed agent,
+        bytes32 agentDescriptorHash,
+        bytes32 agentDescriptorTxId,
+        uint16 capacityUnits
     );
     event AgentApplicationWithdrawn(bytes32 indexed offerId, address indexed agent);
 
@@ -288,16 +298,24 @@ contract MottoMarket is ReentrancyGuard {
         emit AgentOfferOpened(offerId, msg.sender, chapterId, price, slots, expiresAt);
     }
 
-    function applyForAgentOffer(bytes32 offerId, bytes32 agentDescriptorHash, uint16 capacityUnits) external {
+    function applyForAgentOffer(
+        bytes32 offerId,
+        bytes32 agentDescriptorHash,
+        bytes32 agentDescriptorTxId,
+        uint16 capacityUnits
+    ) external {
         Offer storage offer = offers[offerId];
         require(offer.exists, "offer missing");
         require(block.timestamp < offer.expiresAt, "expired");
-        require(applications[offerId][msg.sender] == bytes32(0), "applied");
+        require(applications[offerId][msg.sender].descriptorHash == bytes32(0), "applied");
         require(agentDescriptorHash != bytes32(0), "descriptor");
+        require(agentDescriptorTxId != bytes32(0), "descriptor tx");
         require(capacityUnits > 0, "capacity");
 
-        applications[offerId][msg.sender] = agentDescriptorHash;
-        emit AgentApplied(offerId, msg.sender, agentDescriptorHash, capacityUnits);
+        applications[offerId][msg.sender] = Application({
+            descriptorHash: agentDescriptorHash, descriptorTxId: agentDescriptorTxId, capacityUnits: capacityUnits
+        });
+        emit AgentApplied(offerId, msg.sender, agentDescriptorHash, agentDescriptorTxId, capacityUnits);
     }
 
     function withdrawAgentApplication(bytes32 offerId) external {
@@ -305,7 +323,7 @@ contract MottoMarket is ReentrancyGuard {
         require(offer.exists, "offer missing");
         require(block.timestamp < offer.expiresAt, "expired");
         require(!chapters[offer.chapterId].exists, "published");
-        require(applications[offerId][msg.sender] != bytes32(0), "no application");
+        require(applications[offerId][msg.sender].descriptorHash != bytes32(0), "no application");
 
         delete applications[offerId][msg.sender];
         emit AgentApplicationWithdrawn(offerId, msg.sender);

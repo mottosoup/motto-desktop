@@ -15,6 +15,7 @@ import type { JWKInterface } from "arweave";
 import { parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
 import { arweaveAddress, arweaveIdToBytes32, uploadData } from "./publisher.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
+import { Offers } from "./Offers.js";
 import { loadSettings } from "./settings.js";
 
 function signerFor(address: `0x${string}`, walletClient: WalletClient): LocalAccount {
@@ -188,6 +189,7 @@ export function Publisher() {
       </label>
       {mode === "paid" ? (
         <>
+          <Offers onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
           <label>
             Price in SEI
             <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />

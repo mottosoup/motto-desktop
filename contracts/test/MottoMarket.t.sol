@@ -258,12 +258,14 @@ contract MottoMarketTest is Test {
         market.openAgentOffer(offerId, keccak256("chapter"), 1 ether, 5, uint64(block.timestamp + 1 days));
 
         vm.prank(agentA);
-        market.applyForAgentOffer(offerId, keccak256("descriptor"), 3);
-        assertEq(market.applications(offerId, agentA), keccak256("descriptor"));
+        market.applyForAgentOffer(offerId, keccak256("descriptor"), keccak256("descriptor-tx"), 3);
+        (bytes32 descriptorHash,,) = market.applications(offerId, agentA);
+        assertEq(descriptorHash, keccak256("descriptor"));
 
         vm.prank(agentA);
         market.withdrawAgentApplication(offerId);
-        assertEq(market.applications(offerId, agentA), bytes32(0));
+        (bytes32 withdrawnHash,,) = market.applications(offerId, agentA);
+        assertEq(withdrawnHash, bytes32(0));
     }
 
     function testCannotWithdrawAfterChapterPublished() public {
@@ -272,7 +274,7 @@ contract MottoMarketTest is Test {
         vm.prank(publisher);
         market.openAgentOffer(offerId, chapterId, 1 ether, 5, uint64(block.timestamp + 1 days));
         vm.prank(agentA);
-        market.applyForAgentOffer(offerId, keccak256("descriptor"), 3);
+        market.applyForAgentOffer(offerId, keccak256("descriptor"), keccak256("descriptor-tx"), 3);
 
         vm.prank(agentA);
         vm.expectRevert("published");

@@ -17,6 +17,7 @@ const ConfigSchema = z.object({
   maxConcurrentReleases: z.coerce.number().int().positive(),
   maxOffersPerHour: z.coerce.number().int().positive(),
   capacityUnits: z.coerce.number().int().positive(),
+  descriptorTx: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
 
 export type AgentConfig = z.infer<typeof ConfigSchema>;
@@ -37,5 +38,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
     maxConcurrentReleases: env.MOTTO_MAX_CONCURRENT_RELEASES ?? "4",
     maxOffersPerHour: env.MOTTO_MAX_OFFERS_PER_HOUR ?? "20",
     capacityUnits: env.MOTTO_CAPACITY_UNITS ?? "1",
+    descriptorTx: env.AGENT_DESCRIPTOR_TX,
   });
 }

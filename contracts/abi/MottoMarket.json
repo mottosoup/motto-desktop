@@ -68,9 +68,19 @@
     ],
     "outputs": [
       {
-        "name": "",
+        "name": "descriptorHash",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "descriptorTxId",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "capacityUnits",
+        "type": "uint16",
+        "internalType": "uint16"
       }
     ],
     "stateMutability": "view"
@@ -86,6 +96,11 @@
       },
       {
         "name": "agentDescriptorHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "agentDescriptorTxId",
         "type": "bytes32",
         "internalType": "bytes32"
       },
@@ -688,6 +703,12 @@
       },
       {
         "name": "agentDescriptorHash",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "agentDescriptorTxId",
         "type": "bytes32",
         "indexed": false,
         "internalType": "bytes32"

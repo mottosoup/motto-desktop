@@ -9,6 +9,7 @@ SEI_RPC_URL=https://evm-rpc.sei-apis.com
 MOTTO_MARKET_ADDRESS=0x...
 AGENT_PRIVATE_KEY=0x...
 MOTTO_TOR_PROXY=socks5h://127.0.0.1:9050
+AGENT_DESCRIPTOR_TX=<43-character Arweave descriptor id>
 ```
 
 Optional:

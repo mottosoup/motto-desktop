@@ -1,0 +1,156 @@
+import { useState } from "react";
+import { useAccount, usePublicClient, useWalletClient } from "wagmi";
+import {
+  AgentDescriptorSchema,
+  agentDescriptorHash,
+  mottoMarketAbi,
+  randomBytes,
+  verifyAgentDescriptor,
+  type AgentDescriptor,
+} from "@motto/protocol";
+import { bytesToHex, parseEther, type Hex } from "viem";
+import { arweaveIdFromBytes32, fetchJson } from "./arweave.js";
+import { hasMarket, marketAddress, sei } from "./wallet.js";
+
+type Application = {
+  agent: `0x${string}`;
+  descriptor: AgentDescriptor;
+  capacityUnits: number;
+};
+
+export function Offers({ onAgents }: { onAgents: (agents: AgentDescriptor[]) => void }) {
+  const { address } = useAccount();
+  const { data: walletClient } = useWalletClient();
+  const publicClient = usePublicClient();
+  const [chapterId, setChapterId] = useState("");
+  const [price, setPrice] = useState("1");
+  const [slots, setSlots] = useState("5");
+  const [minutes, setMinutes] = useState("60");
+  const [offerId, setOfferId] = useState<Hex | null>(null);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+
+  async function openOffer() {
+    setError("");
+    setStatus("");
+    if (!hasMarket || !marketAddress) return setError("Set VITE_MOTTO_MARKET_ADDRESS first.");
+    if (!address || !walletClient || !publicClient) return setError("Connect an external wallet first.");
+    if (!/^0x[0-9a-fA-F]{64}$/.test(chapterId)) return setError("Chapter ID must be 32 bytes.");
+    const slotCount = Number(slots);
+    if (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > 10) return setError("Slots must be 1–10.");
+    const expiry = BigInt(Math.floor(Date.now() / 1000) + Number(minutes) * 60);
+    const id = bytesToHex(randomBytes(32));
+    setStatus("Opening agent offer…");
+    try {
+      const hash = await walletClient.writeContract({
+        address: marketAddress,
+        abi: mottoMarketAbi,
+        functionName: "openAgentOffer",
+        args: [id, chapterId as Hex, parseEther(price), slotCount, expiry],
+        chain: sei,
+      });
+      await publicClient.waitForTransactionReceipt({ hash });
+      setOfferId(id);
+      setApplications([]);
+      setStatus(`Offer ${id} opened. Agents can apply until ${new Date(Number(expiry) * 1000).toLocaleString()}.`);
+    } catch (cause) {
+      setStatus("");
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function loadApplications() {
+    setError("");
+    if (!offerId || !publicClient) return;
+    setStatus("Loading applications…");
+    try {
+      const latest = await publicClient.getBlockNumber();
+      const logs = await publicClient.getContractEvents({
+        address: marketAddress!,
+        abi: mottoMarketAbi,
+        eventName: "AgentApplied",
+        args: { offerId },
+        fromBlock: latest > 100_000n ? latest - 100_000n : 0n,
+        toBlock: latest,
+      });
+      const seen = new Set<string>();
+      const loaded: Application[] = [];
+      for (const log of logs) {
+        const agent = log.args.agent;
+        if (!agent || seen.has(agent.toLowerCase())) continue;
+        seen.add(agent.toLowerCase());
+        const descriptorTxId = log.args.agentDescriptorTxId;
+        const descriptorHash = log.args.agentDescriptorHash;
+        if (!descriptorTxId || !descriptorHash) continue;
+        const raw = await fetchJson<unknown>(arweaveIdFromBytes32(descriptorTxId));
+        const descriptor = AgentDescriptorSchema.parse(raw);
+        if (descriptor.address.toLowerCase() !== agent.toLowerCase()) throw new Error("descriptor address mismatch");
+        if (!(await verifyAgentDescriptor(descriptor))) throw new Error("descriptor signature mismatch");
+        if (agentDescriptorHash(descriptor) !== descriptorHash) throw new Error("descriptor hash mismatch");
+        loaded.push({
+          agent,
+          descriptor,
+          capacityUnits: Number(log.args.capacityUnits ?? 0),
+        });
+      }
+      setApplications(loaded);
+      setStatus(`${loaded.length} valid application(s).`);
+    } catch (cause) {
+      setStatus("");
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  function useApplications() {
+    onAgents(applications.slice(0, Number(slots)).map((application) => application.descriptor));
+  }
+
+  return (
+    <section className="panel">
+      <h2>Open agent offer</h2>
+      <p>
+        Open a public Sei offer for a paid chapter. Agents apply with a signed descriptor hosted on Arweave.
+        The publisher app verifies each descriptor and can use the applications as key-grant recipients.
+      </p>
+      <label>
+        Chapter ID
+        <input value={chapterId} onChange={(event) => setChapterId(event.target.value)} placeholder="0x…" />
+      </label>
+      <label>
+        Price in SEI
+        <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
+      </label>
+      <div className="actions">
+        <label>
+          Slots
+          <input value={slots} onChange={(event) => setSlots(event.target.value)} inputMode="numeric" />
+        </label>
+        <label>
+          Expiry minutes
+          <input value={minutes} onChange={(event) => setMinutes(event.target.value)} inputMode="numeric" />
+        </label>
+      </div>
+      <button disabled={!address || !walletClient} onClick={openOffer}>
+        Open offer
+      </button>
+      {offerId ? (
+        <div className="update-card">
+          <code>{offerId}</code>
+          <button onClick={loadApplications}>Load applications</button>
+          <button disabled={applications.length === 0} onClick={useApplications}>
+            Use verified applications
+          </button>
+        </div>
+      ) : null}
+      {applications.map((application) => (
+        <div className="application" key={application.agent}>
+          <strong>{application.agent}</strong>
+          <span>capacity {application.capacityUnits}</span>
+        </div>
+      ))}
+      {status ? <p className="status">{status}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
+    </section>
+  );
+}

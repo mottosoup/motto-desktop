@@ -6,6 +6,7 @@ const env = {
   SEI_RPC_URL: "https://evm-rpc.sei-apis.com",
   MOTTO_MARKET_ADDRESS: `0x${"1".repeat(40)}`,
   AGENT_PRIVATE_KEY: `0x${"2".repeat(64)}`,
+  AGENT_DESCRIPTOR_TX: "A".repeat(43),
 };
 
 describe("agent config", () => {
