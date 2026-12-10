@@ -18,6 +18,7 @@ import {
 import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "./arweave.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { loadKey, saveKey } from "./keystore.js";
+import { saveLibraryItem } from "./library.js";
 
 type Chapter = {
   publisher: `0x${string}`;
@@ -99,6 +100,13 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
     if (hash !== expectedHash) throw new Error("content hash mismatch");
     const blob = new Blob([bytes as BlobPart]);
     setContentUrl(URL.createObjectURL(blob));
+    saveLibraryItem({
+      chapterId: chapterId!,
+      title: manifest?.title ?? "Untitled",
+      publisher: chapter?.publisher ?? "",
+      content,
+      savedAt: Date.now(),
+    });
   }
 
   async function readPaid() {
@@ -139,6 +147,13 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
       const blob = new Blob([plaintext as BlobPart]);
       setContentUrl(URL.createObjectURL(blob));
       setStatus("");
+      saveLibraryItem({
+        chapterId: chapterId!,
+        title: manifest.title,
+        publisher: chapter.publisher,
+        content: manifest.content,
+        savedAt: Date.now(),
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not decrypt chapter");
       setStatus("");

@@ -4,9 +4,10 @@ import { WalletButton } from "./WalletButton.js";
 import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
+import { loadLibrary } from "./library.js";
 import type { Hex } from "viem";
 
-type Tab = "reader" | "publisher" | "agent";
+type Tab = "reader" | "publisher" | "agent" | "library";
 type TorStatus = { IsTor: boolean; IP: string };
 type ChainStatus = { chain_id: string; block_number: string };
 type UpdateAsset = { url: string; sha256: string; size: number };
@@ -32,6 +33,7 @@ export function App() {
   const [result, setResult] = useState("");
   const [chapterInput, setChapterInput] = useState("");
   const [openChapter, setOpenChapter] = useState<Hex | null>(null);
+  const [library, setLibrary] = useState(loadLibrary);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
@@ -146,7 +148,7 @@ export function App() {
       </header>
 
       <nav className="tabs">
-        {(["reader", "publisher", "agent"] as const).map((item) => (
+        {(["reader", "publisher", "agent", "library"] as const).map((item) => (
           <button key={item} className={tab === item ? "tab active" : "tab"} onClick={() => setTab(item)}>
             {item}
           </button>
@@ -237,6 +239,31 @@ export function App() {
       ) : null}
 
       {tab === "publisher" ? <Publisher /> : null}
+
+      {tab === "library" ? (
+        <section className="panel">
+          <h2>Library</h2>
+          <p>Entitlements live on Sei. This list is stored only on this device.</p>
+          {library.length === 0 ? <p className="fine">No chapters yet.</p> : null}
+          {library.map((item) => (
+            <div className="application" key={item.chapterId}>
+              <div>
+                <strong>{item.title}</strong>
+                <p className="fine">{item.publisher}</p>
+              </div>
+              <button
+                onClick={() => {
+                  setOpenChapter(item.chapterId as Hex);
+                  setTab("reader");
+                }}
+              >
+                Open
+              </button>
+            </div>
+          ))}
+          <button onClick={() => setLibrary(loadLibrary())}>Refresh library</button>
+        </section>
+      ) : null}
 
       {tab === "agent" ? (
         <section className="panel">
