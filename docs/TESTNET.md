@@ -36,6 +36,21 @@ cd .. && PATH="$HOME/.foundry/bin:$PATH" pnpm --filter @motto/agent e2e:local
 
 The local E2E starts Anvil on chain `1328`, deploys the contract, publishes a paid chapter, purchases it, releases the key, and verifies entitlement.
 
+## Deployed testnet contract
+
+```text
+MottoMarket: 0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999
+Chain: 1328
+Transaction: 0xfe1f1e97bd89cbb09e130d7ea0669d9fba05f3bbe2fb3890e4e728c1f0b863b3
+```
+
+Run the live purchase/release flow:
+
+```bash
+SEI_TESTNET_PRIVATE_KEY=0x... MOTTO_MARKET_ADDRESS=0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999 \
+  pnpm --filter @motto/agent e2e:testnet
+```
+
 ## Client validation
 
 Set the deployed address in:

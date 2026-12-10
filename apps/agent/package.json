@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.json --noEmit",
     "dev": "tsx src/index.ts",
     "test": "vitest run --passWithNoTests",
-    "e2e:local": "tsx src/e2e-local.ts"
+    "e2e:local": "tsx src/e2e-local.ts",
+    "e2e:testnet": "tsx src/e2e-testnet.ts"
   },
   "dependencies": {
     "@motto/protocol": "workspace:*",

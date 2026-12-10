@@ -33,6 +33,13 @@ cd contracts && forge build
 cd .. && PATH="$HOME/.foundry/bin:$PATH" pnpm --filter @motto/agent e2e:local
 ```
 
+## Live testnet E2E
+
+```bash
+SEI_TESTNET_PRIVATE_KEY=0x... MOTTO_MARKET_ADDRESS=0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999 \
+  pnpm --filter @motto/agent e2e:testnet
+```
+
 ## Run
 
 ```bash
