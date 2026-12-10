@@ -12,6 +12,7 @@ type TorStatus = { IsTor: boolean; IP: string };
 type ChainStatus = { chain_id: string; block_number: string };
 type UpdateAsset = { url: string; sha256: string; size: number };
 type AgentStatus = { configured: boolean; address: string | null; updated_at: number | null };
+type AgentProcessStatus = { running: boolean };
 type UpdateInfo = {
   available: boolean;
   current_version: string;
@@ -30,6 +31,11 @@ export function App() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
+  const [agentProcess, setAgentProcess] = useState<AgentProcessStatus | null>(null);
+  const [agentBinary, setAgentBinary] = useState("motto-agent");
+  const [agentKey, setAgentKey] = useState("");
+  const [agentDescriptorTx, setAgentDescriptorTx] = useState("");
+  const [agentJwkFile, setAgentJwkFile] = useState("");
   const [txId, setTxId] = useState("");
   const [result, setResult] = useState("");
   const [chapterInput, setChapterInput] = useState("");
@@ -43,8 +49,39 @@ export function App() {
   async function refreshAgentStatus() {
     try {
       setAgentStatus(await invoke<AgentStatus>("agent_status"));
+      setAgentProcess(await invoke<AgentProcessStatus>("agent_process_status"));
     } catch {
       setAgentStatus({ configured: false, address: null, updated_at: null });
+    }
+  }
+
+  async function startAgent() {
+    if (!agentKey) return setError("Agent private key required.");
+    try {
+      await invoke("start_agent", {
+        launch: {
+          binary: agentBinary,
+          proxy: settings.proxy,
+          rpc_url: settings.rpcUrl,
+          contract: settings.contract,
+          private_key: agentKey,
+          descriptor_tx: agentDescriptorTx || null,
+          arweave_jwk_file: agentJwkFile || null,
+        },
+      });
+      setAgentKey("");
+      await refreshAgentStatus();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function stopAgent() {
+    try {
+      await invoke("stop_agent");
+      setAgentProcess({ running: false });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
@@ -213,6 +250,10 @@ export function App() {
           Arweave gateway
           <input value={settings.gateway} onChange={(event) => update("gateway", event.target.value)} />
         </label>
+        <label>
+          MottoMarket
+          <input value={settings.contract} onChange={(event) => update("contract", event.target.value)} />
+        </label>
         <div className="actions">
           <button onClick={checkTor}>Check Tor</button>
           <button onClick={checkChain}>Check Sei</button>
@@ -287,15 +328,37 @@ export function App() {
               {agentStatus?.configured ? `Descriptor found · ${agentStatus.address ?? "unknown"}` : "No local agent descriptor"}
             </strong>
             <span>
-              {agentStatus?.configured
-                ? "The native app can see the agent identity, but the agent service runs as a separate process."
-                : "Create an agent descriptor with the agent service, then refresh."}
+              {agentProcess?.running
+                ? "Agent process is running."
+                : agentStatus?.configured
+                  ? "The native app can see the agent identity."
+                  : "Create an agent descriptor with the agent service, then refresh."}
             </span>
             <button onClick={refreshAgentStatus}>Refresh agent status</button>
           </div>
+          <label>
+            Agent binary
+            <input value={agentBinary} onChange={(event) => setAgentBinary(event.target.value)} placeholder="motto-agent" />
+          </label>
+          <label>
+            Agent private key
+            <input type="password" value={agentKey} onChange={(event) => setAgentKey(event.target.value)} />
+          </label>
+          <label>
+            Descriptor transaction
+            <input value={agentDescriptorTx} onChange={(event) => setAgentDescriptorTx(event.target.value)} placeholder="43-character Arweave id" />
+          </label>
+          <label>
+            Arweave JWK path
+            <input value={agentJwkFile} onChange={(event) => setAgentJwkFile(event.target.value)} placeholder="~/.motto/agent-arweave.json" />
+          </label>
+          <div className="actions">
+            <button disabled={agentProcess?.running} onClick={startAgent}>Start agent</button>
+            <button disabled={!agentProcess?.running} onClick={stopAgent}>Stop agent</button>
+          </div>
           <p className="fine">
-            Run the agent service separately: <code>pnpm --filter @motto/agent dev</code>. It watches Sei,
-            applies to offers, releases wrapped keys, and handles rewraps.
+            The agent service is a separate binary. It watches Sei, applies to offers, releases wrapped keys,
+            and handles rewraps through the configured Tor proxy.
           </p>
         </section>
       ) : null}

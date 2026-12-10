@@ -1,7 +1,10 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use motto_core::{SeiRpc, TorClient, UpdateAsset, UpdateInfo};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use tauri::State;
 
 const RELEASE_KEY: &str = include_str!("../release-key.pub");
 
@@ -9,6 +12,25 @@ const RELEASE_KEY: &str = include_str!("../release-key.pub");
 struct ChainStatus {
     chain_id: String,
     block_number: String,
+}
+
+#[derive(Default)]
+struct AgentProcess(Mutex<Option<Child>>);
+
+#[derive(Deserialize)]
+struct AgentLaunch {
+    binary: String,
+    proxy: String,
+    rpc_url: String,
+    contract: String,
+    private_key: String,
+    descriptor_tx: Option<String>,
+    arweave_jwk_file: Option<String>,
+}
+
+#[derive(Serialize)]
+struct AgentProcessStatus {
+    running: bool,
 }
 
 #[derive(Serialize)]
@@ -88,6 +110,47 @@ fn agent_status() -> Result<AgentStatus, String> {
 }
 
 #[tauri::command]
+fn agent_process_status(state: State<AgentProcess>) -> AgentProcessStatus {
+    AgentProcessStatus {
+        running: state.0.lock().map(|child| child.is_some()).unwrap_or(false),
+    }
+}
+
+#[tauri::command]
+fn start_agent(state: State<AgentProcess>, launch: AgentLaunch) -> Result<(), String> {
+    let mut slot = state.0.lock().map_err(|error| error.to_string())?;
+    if slot.is_some() {
+        return Err("agent service already running".into());
+    }
+    let mut command = Command::new(&launch.binary);
+    command
+        .env("SEI_RPC_URL", &launch.rpc_url)
+        .env("MOTTO_MARKET_ADDRESS", &launch.contract)
+        .env("AGENT_PRIVATE_KEY", &launch.private_key)
+        .env("MOTTO_TOR_PROXY", &launch.proxy)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(value) = &launch.descriptor_tx {
+        command.env("AGENT_DESCRIPTOR_TX", value);
+    }
+    if let Some(value) = &launch.arweave_jwk_file {
+        command.env("AGENT_ARWEAVE_JWK_FILE", value);
+    }
+    let child = command.spawn().map_err(|error| error.to_string())?;
+    *slot = Some(child);
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_agent(state: State<AgentProcess>) -> Result<(), String> {
+    let mut slot = state.0.lock().map_err(|error| error.to_string())?;
+    if let Some(mut child) = slot.take() {
+        child.kill().map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn arweave_post(proxy: String, gateway: String, body: String) -> Result<String, String> {
     let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
     let url = format!("{}/tx", gateway.trim_end_matches('/'));
@@ -150,6 +213,7 @@ fn platform() -> &'static str {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(AgentProcess::default())
         .invoke_handler(tauri::generate_handler![
             tor_status,
             chain_status,
@@ -158,6 +222,9 @@ pub fn run() {
             arweave_post,
             sei_rpc,
             agent_status,
+            agent_process_status,
+            start_agent,
+            stop_agent,
             check_update,
             download_release
         ])

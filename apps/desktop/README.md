@@ -22,6 +22,6 @@ The app expects a local Tor SOCKS5 proxy. The default is `socks5h://127.0.0.1:90
 - Free-chapter publisher: Arweave JWK import, Tor upload, wallet-signed manifest, Sei publish
 - Public Agent status surface
 
-The reader uses the Tauri Tor RPC bridge for Sei and Arweave. Wallet traffic is handled by the external wallet. Paid publishing uses a prepare → open-offer → load-applications → publish flow. The public-agent service runs separately and is surfaced in the native app via its local descriptor status. Arweave fees are paid by the publisher-imported Arweave key; the key is not persisted. There is no direct clearnet fallback for Motto traffic.
+The reader uses the Tauri Tor RPC bridge for Sei and Arweave. Wallet traffic is handled by the external wallet. Paid publishing uses a prepare → open-offer → load-applications → publish flow. The public-agent service runs separately. The native app can show its descriptor status and start/stop a configured `motto-agent` binary with the selected Tor, Sei, and Arweave settings. Arweave fees are paid by the publisher-imported Arweave key; the key is not persisted. There is no direct clearnet fallback for Motto traffic.
 
 Release verification is documented in [docs/RELEASE.md](../../docs/RELEASE.md).
