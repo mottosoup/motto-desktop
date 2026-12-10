@@ -168,3 +168,76 @@ describe("manifests", () => {
     expect(info.length).toBeGreaterThan(0);
   });
 });
+
+import { selectAgentPortfolio, wilsonLowerBound } from "../src/reputation.js";
+
+describe("reputation", () => {
+  it("uses a conservative lower bound for small samples", () => {
+    expect(wilsonLowerBound(1, 1)).toBeLessThan(0.9);
+    expect(wilsonLowerBound(100, 100)).toBeGreaterThan(0.9);
+    expect(wilsonLowerBound(0, 0)).toBe(0);
+  });
+
+  it("selects a default five-agent portfolio across coverage windows", () => {
+    const availability = Array.from({ length: 2016 }, (_, index) => index % 2 === 0);
+    const agents = Array.from({ length: 6 }, (_, index) => ({
+      id: `agent-${index}`,
+      releases: 10,
+      failures: 1,
+      offers: 20,
+      applications: 10,
+      selections: 5,
+      rewraps: 1,
+      rewrapFailures: 0,
+      latencySamplesMs: [2000, 3000, 4000],
+      availability: index % 2 === 0 ? availability : availability.map((value) => !value),
+      distinctPublishers: 3,
+    }));
+    const portfolio = selectAgentPortfolio({ agents });
+    expect(portfolio.agents.length).toBe(5);
+    expect(portfolio.expectedCoverage).toBeGreaterThan(0.9);
+  });
+});
+
+import { importHpkeKeyPair, serializeHpkeKeyPair } from "../src/hpke.js";
+
+describe("hpke persistence", () => {
+  it("round-trips an agent key pair", async () => {
+    const pair = await generateHpkeKeyPair();
+    const serialized = await serializeHpkeKeyPair(pair);
+    const restored = await importHpkeKeyPair(serialized);
+    expect(restored.publicKey).toEqual(pair.publicKey);
+    const info = new Uint8Array([1, 2, 3]);
+    const sealed = await sealToPublicKey({ publicKey: restored.publicKey, plaintext: new Uint8Array([9, 8]), info });
+    const opened = await openWithPrivateKey({
+      privateKey: restored.privateKey,
+      enc: sealed.enc,
+      ciphertext: sealed.ciphertext,
+      info,
+    });
+    expect(Array.from(opened)).toEqual([9, 8]);
+  });
+});
+
+
+import { privateKeyToAccount } from "viem/accounts";
+import { agentDescriptorHash, signAgentDescriptor, verifyAgentDescriptor } from "../src/agent.js";
+
+describe("agent descriptor", () => {
+  it("signs and verifies without trusting the hash field", async () => {
+    const account = privateKeyToAccount(`0x${"11".repeat(32)}`);
+    const descriptor = await signAgentDescriptor(account, {
+      version: 1,
+      type: "motto.agent",
+      address: account.address,
+      hpkePublicKey: "A".repeat(43),
+      maxChapters: 10,
+      maxConcurrentReleases: 2,
+      maxOffersPerHour: 5,
+      availability: "always",
+      updatedAt: 1,
+    });
+    expect(await verifyAgentDescriptor(descriptor)).toBe(true);
+    expect(agentDescriptorHash(descriptor)).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+});

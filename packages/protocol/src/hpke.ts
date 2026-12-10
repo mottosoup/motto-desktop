@@ -119,3 +119,24 @@ export function decryptContent(input: {
   const cipher = xchacha20poly1305(input.key, nonce, input.ad);
   return cipher.decrypt(body);
 }
+
+export type SerializedHpkeKeyPair = {
+  publicKey: string;
+  privateKey: string;
+};
+
+export async function serializeHpkeKeyPair(pair: HpkeKeyPair): Promise<SerializedHpkeKeyPair> {
+  const privateKey = new Uint8Array(await suite.kem.serializePrivateKey(pair.privateKey));
+  return { publicKey: bytesToHex(pair.publicKey), privateKey: bytesToHex(privateKey) };
+}
+
+export async function importHpkeKeyPair(input: SerializedHpkeKeyPair): Promise<HpkeKeyPair> {
+  const publicBytes = hexToBytes(input.publicKey as Hex);
+  const privateBytes = hexToBytes(input.privateKey as Hex);
+  assertBytes(publicBytes, 32, "public key");
+  assertBytes(privateBytes, 32, "private key");
+  return {
+    publicKey: publicBytes,
+    privateKey: await suite.kem.deserializePrivateKey(privateBytes),
+  };
+}

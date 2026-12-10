@@ -7,3 +7,5 @@ export * from "./encoding.js";
 export * from "./hpke.js";
 export * from "./manifest.js";
 export * from "./types.js";
+export * from "./reputation.js";
+export * from "./agent.js";
