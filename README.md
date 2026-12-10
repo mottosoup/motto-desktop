@@ -20,7 +20,7 @@ The Sei contracts and invariant tests are in `contracts/`. The Reader PWA is in 
 
 ## Wallet and privacy
 
-- External wallets only. Motto does not generate or store wallet keys.
+- External wallets only: injected wallets and optional WalletConnect. Motto does not generate or store wallet keys.
 - A user without a wallet cannot buy paid chapters.
 - Native traffic to Sei and Arweave is Tor-only.
 - Native privacy is qualified: the external wallet provider may still see the user's IP.

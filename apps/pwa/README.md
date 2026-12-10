@@ -16,10 +16,11 @@ Required environment:
 - `VITE_SEI_RPC_URL` — Sei EVM RPC
 - `VITE_MOTTO_MARKET_ADDRESS` — deployed MottoMarket address
 - `VITE_ARWEAVE_GATEWAY` — Arweave gateway
+- `VITE_WALLETCONNECT_PROJECT_ID` — optional WalletConnect project ID for mobile/external wallet QR connections
 
 ## Scope
 
-- External wallets only
+- External wallets only: injected EIP-6963 wallets and optional WalletConnect
 - No wallet creation
 - Free chapters without a wallet
 - Paid chapters require an external wallet and agent key release
