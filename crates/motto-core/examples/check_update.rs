@@ -9,7 +9,9 @@ async fn main() {
     let info = check_for_update(
         &tor,
         "mottosoup/motto-desktop",
-        "0.1.0",
+        std::env::var("MOTTO_CURRENT_VERSION")
+            .as_deref()
+            .unwrap_or("0.1.0"),
         "linux-x86_64",
         include_str!("../../../apps/desktop/src-tauri/release-key.pub").trim(),
     )
