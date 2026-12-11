@@ -32,3 +32,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=6772455916acf56249d86b99d6ea94ea 
 ```
 
 The deployed build is testnet-only. It is not private and does not use Tor. The external wallet provider may see the reader's IP.
+
+## Hosted paid-flow verification
+
+On 2026-12-11, a fresh funded testnet buyer completed the hosted flow against chapter `0xe67bb958bebf58b24c465982eb2618f9168287b803e49adbacf8b118ac1a7165`: external wallet connect, 0.001 SEI purchase, agent key release, HPKE unwrap, and decrypted page rendering. The buyer address was `0x9F051C819881fB4DB9e2c890E8D701D8Bc4844fb`.
