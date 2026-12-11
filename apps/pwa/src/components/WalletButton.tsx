@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
 import { Icon } from "./Icon.js";
 
@@ -11,6 +11,8 @@ export function WalletButton() {
   const { connectors, connect, isPending, error } = useConnect();
   const { disconnect } = useDisconnect();
   const [hasInjected, setHasInjected] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -32,12 +34,62 @@ export function WalletButton() {
     };
   }, [connectors]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!accountRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menuOpen]);
+
   if (isConnected && address) {
     return (
-      <button className="wallet-chip" onClick={() => disconnect()} title="Disconnect wallet">
-        <span className="wallet-dot" />
-        {short(address)}
-      </button>
+      <div className="wallet-account" ref={accountRef}>
+        <button
+          className="wallet-chip"
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          onClick={() => setMenuOpen((open) => !open)}
+          title="Wallet menu"
+        >
+          <span className="wallet-dot" />
+          {short(address)}
+          <span className="wallet-caret">⌄</span>
+        </button>
+        {menuOpen ? (
+          <div className="wallet-menu" role="menu">
+            <p className="wallet-menu-label">Connected wallet</p>
+            <p className="wallet-menu-address">{address}</p>
+            <button
+              role="menuitem"
+              onClick={() => {
+                void navigator.clipboard?.writeText(address);
+                setMenuOpen(false);
+              }}
+            >
+              Copy address
+            </button>
+            <button
+              role="menuitem"
+              className="wallet-disconnect"
+              onClick={() => {
+                void disconnect();
+                setMenuOpen(false);
+              }}
+            >
+              Disconnect
+            </button>
+          </div>
+        ) : null}
+      </div>
     );
   }
 
