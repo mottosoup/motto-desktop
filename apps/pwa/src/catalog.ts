@@ -64,49 +64,63 @@ export async function fetchCatalog(
     }),
   );
 
-  const byIndex = new Map<number, { id: Hex; chapter: OnChainChapter }>();
+  const byIndex = new Map<number, Array<{ id: Hex; chapter: OnChainChapter }>>();
   for (const entry of onChain) {
     if (!entry) continue;
     const index = Number(entry.chapter.chapterIndex);
-    const current = byIndex.get(index);
-    const publishedAt = Number(entry.chapter.publishedAt);
-    const currentPublishedAt = current ? Number(current.chapter.publishedAt) : -1;
-    if (!current || publishedAt > currentPublishedAt || (publishedAt === currentPublishedAt && entry.id > current.id)) {
-      byIndex.set(index, entry);
-    }
+    const list = byIndex.get(index) ?? [];
+    list.push(entry);
+    byIndex.set(index, list);
+  }
+  for (const list of byIndex.values()) {
+    list.sort((a, b) => {
+      const published = Number(b.chapter.publishedAt) - Number(a.chapter.publishedAt);
+      return published !== 0 ? published : b.id.localeCompare(a.id);
+    });
   }
 
+  const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> =>
+    Promise.race([
+      promise,
+      new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), ms)),
+    ]);
+
   const chapters = await Promise.all(
-    [...byIndex.values()].map(async ({ id, chapter }) => {
-      try {
-        const raw = await fetchJson(arweaveIdFromBytes32(chapter.manifestTxId));
-        const manifest = parseManifest(raw);
-        if (manifest.chapterId !== id) return undefined;
-        if (manifestHash(manifest) !== chapter.manifestHash) return undefined;
-        if (!(await verifyManifest(manifest))) return undefined;
-        const expected = computeChapterId({
-          chainId: sei.id,
-          contract: market,
-          publisher: chapter.publisher,
-          contentHash: chapter.contentHash,
-          chapterIndex: Number(chapter.chapterIndex),
-        });
-        if (expected !== id) return undefined;
-        return {
-          id,
-          index: Number(chapter.chapterIndex),
-          publisher: chapter.publisher,
-          price: chapter.price,
-          free: chapter.free,
-          publishedAt: Number(chapter.publishedAt),
-          title: manifest.title,
-          manifest,
-        } satisfies CatalogChapter;
-      } catch {
-        return undefined;
+    [...byIndex.values()].map(async (candidates) => {
+      for (const { id, chapter } of candidates) {
+        try {
+          const raw = await withTimeout(fetchJson(arweaveIdFromBytes32(chapter.manifestTxId)), 3000);
+          if (!raw) continue;
+          const manifest = parseManifest(raw);
+          if (manifest.chapterId !== id) continue;
+          if (manifestHash(manifest) !== chapter.manifestHash) continue;
+          if (!(await verifyManifest(manifest))) continue;
+          const expected = computeChapterId({
+            chainId: sei.id,
+            contract: market,
+            publisher: chapter.publisher,
+            contentHash: chapter.contentHash,
+            chapterIndex: Number(chapter.chapterIndex),
+          });
+          if (expected !== id) continue;
+          return {
+            id,
+            index: Number(chapter.chapterIndex),
+            publisher: chapter.publisher,
+            price: chapter.price,
+            free: chapter.free,
+            publishedAt: Number(chapter.publishedAt),
+            title: manifest.title,
+            manifest,
+          } satisfies CatalogChapter;
+        } catch {
+          continue;
+        }
       }
+      return undefined;
     }),
   );
+
 
   return chapters
     .filter((chapter): chapter is CatalogChapter => chapter !== undefined)
