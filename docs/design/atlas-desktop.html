@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motto — Atlas Desktop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:wght@400;450;500;550;600;650;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f8f7f3;--surface:#fffefb;--ink:#2c2833;--muted:#6e6974;--line:#dedce0;--lilac:#e6dff1;--mint:#dce8e0;--apricot:#f2ae92;--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#e9e3d9;color:var(--ink);font-family:var(--body)}button,input{font:inherit}button{cursor:pointer;border:0;background:none;color:inherit}a{color:inherit;text-decoration:none}.app{width:min(100%,1440px);min-height:100dvh;margin:0 auto;display:grid;grid-template-columns:236px minmax(0,1fr);background:var(--paper);box-shadow:0 0 0 1px #2c283315,0 30px 90px -50px #2c283366}
+.rail{display:flex;flex-direction:column;min-height:100dvh;position:sticky;top:0;padding:24px 16px 20px;border-right:1px solid var(--line);background:#f3efe7}
+.brand{display:flex;align-items:center;gap:9px;padding:0 8px;font:800 30px/1 var(--display);letter-spacing:-.07em}.brand svg{width:25px;height:27px}.kicker{margin:0 0 7px;font:700 9px/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rail .kicker{margin:24px 8px 7px}.nav{display:grid;gap:2px}.nav-item{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;border-radius:10px;color:var(--muted);font-size:12px;font-weight:600;text-align:left}.nav-item svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.nav-item:hover{background:#e9e3d9;color:var(--ink)}.nav-item.active{background:var(--ink);color:var(--paper)}.add{margin-top:8px;border:1px dashed #c8bdcf}.spacer{flex:1;min-height:20px}.rail-wallet{padding:0 8px 8px}.wallet-btn{width:100%;min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:11px;font-weight:650}.rail-note{margin:12px 8px 0;padding-top:12px;border-top:1px solid var(--line);font-size:9px;line-height:1.55;color:var(--muted)}
+.main{min-width:0;padding:26px 38px 34px}.top{display:flex;justify-content:space-between;gap:20px;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line)}.top h1{margin:0;font:700 42px/1 var(--display);letter-spacing:-.06em}.top p{margin:5px 0 0;font-size:11px;color:var(--muted)}.top-actions{display:flex;gap:8px;align-items:center}.search{display:flex;align-items:center;gap:8px;width:250px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font-size:10px}.search span{width:7px;height:7px;border:1px solid var(--muted);border-radius:50%}.icon-btn{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--surface);display:grid;place-items:center;font-size:14px;color:var(--muted)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:34px;align-items:stretch;margin:24px 0 28px;padding:26px;border-radius:22px;background:linear-gradient(110deg,#efe9f6 0 58%,#e6efe9 100%);border:1px solid #2c283314;position:relative;overflow:hidden}.hero-copy{display:flex;flex-direction:column;justify-content:center;max-width:620px}.hero .kicker{color:#6b5c78}.hero h2{margin:0 0 12px;font:800 clamp(38px,4vw,62px)/.96 var(--display);letter-spacing:-.065em}.hero .byline{margin:0 0 14px;font-size:12px;color:#5f5666}.hero .desc{margin:0 0 20px;max-width:520px;font-size:12px;line-height:1.6;color:#5f5666}.meta{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:20px}.chip{display:inline-flex;align-items:center;padding:5px 8px;border-radius:6px;background:#fff9;border:1px solid #2c283318;font-size:9px;font-weight:650}.chip.mint{background:#dce8e0;color:#335448;border-color:#c6d8cd}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 16px;border-radius:10px;background:var(--ink);color:var(--paper);font-size:11px;font-weight:650}.btn.secondary{background:transparent;color:var(--ink);border:1px solid #2c283333}.btn.lilac{background:var(--lilac);color:var(--ink);border:1px solid #2c283314}
+.hero-cover{position:relative;align-self:center;justify-self:end;width:270px;aspect-ratio:2/3;border-radius:12px;border:2px solid var(--ink);box-shadow:10px 12px 0 #2c2833;background:linear-gradient(155deg,#7d6b9e 0 44%,#3f3559 44% 63%,#d98b70 63%);overflow:hidden;transform:rotate(1.5deg);color:#fffaf1}.hero-cover:before{content:"";position:absolute;inset:12px;border:1px solid #fffaf155}.cover-type{position:absolute;left:20px;right:20px;bottom:20px;font:800 29px/.93 var(--display);letter-spacing:-.06em;text-shadow:0 2px 12px #17121f66}.cover-type small{display:block;margin-bottom:7px;font:700 8px/1 var(--body);letter-spacing:.18em;text-transform:uppercase;opacity:.85}.cover-mark{position:absolute;left:20px;top:20px;font:700 8px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin:0 0 13px}.section-head h3{margin:0;font:700 22px/1.1 var(--display);letter-spacing:-.04em}.section-head a,.section-head button{font-size:10px;font-weight:650;color:var(--muted)}.section-head a:hover{color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:32px;align-items:start}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 18px}.book{display:block}.book .cover{aspect-ratio:2/3;border-radius:9px;border:1px solid #2c283325;position:relative;overflow:hidden;color:#fffaf1;box-shadow:0 4px 0 #2c283318}.book .cover:after{content:"";position:absolute;inset:8px;border:1px solid #fffaf144;border-radius:5px}.book .cover .type{position:absolute;left:13px;right:13px;bottom:13px;font:800 17px/.94 var(--display);letter-spacing:-.05em;text-shadow:0 2px 10px #17121f66}.book .cover .type small{display:block;margin-bottom:5px;font:700 6.5px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;opacity:.8}.book h4{margin:9px 0 3px;font-size:12px;line-height:1.3;letter-spacing:-.01em}.book p{margin:0;font-size:9.5px;color:var(--muted)}.book .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}.book .price{font-size:9px;font-weight:650}.book .state{font-size:8px;padding:3px 5px;border-radius:4px;background:var(--mint);color:#335448}
+.rail-right{position:sticky;top:24px}.publisher-card{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px}.publisher-card .head{display:flex;gap:10px;align-items:center}.avatar{width:38px;height:38px;border-radius:11px;background:var(--lilac);display:grid;place-items:center;font:800 17px var(--display)}.publisher-card strong{display:block;font-size:12px}.publisher-card small{display:block;margin-top:2px;font-size:9px;color:var(--muted)}.publisher-card p{margin:12px 0;font-size:10px;line-height:1.55;color:var(--muted)}.publisher-card .btn{width:100%;min-height:34px;font-size:10px}.detail-list{margin-top:14px;border-top:1px solid var(--line)}.detail-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #dedce080;font-size:10px}.detail-row span{color:var(--muted)}.detail-row strong{font-weight:650;text-align:right}.note{margin-top:14px;padding:11px;border:1px solid var(--line);border-radius:10px;background:#f1edf5;font-size:9px;line-height:1.55;color:#5f5368}
+.reader-view{display:none}.reader-view.active{display:block}.home-view.active{display:block}.home-view{display:none}.reader-top{display:flex;align-items:center;gap:12px;padding:8px 0 18px;border-bottom:1px solid var(--line)}.reader-top .back{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}.reader-top .title{flex:1}.reader-top .title strong{display:block;font:700 16px/1.1 var(--display);letter-spacing:-.03em}.reader-top .title small{display:block;margin-top:3px;font-size:9px;color:var(--muted)}.reader-layout{display:grid;grid-template-columns:minmax(0,720px) 260px;gap:34px;justify-content:center;margin-top:24px}.page{background:#17131b;border-radius:10px;padding:24px;color:#f8f2e8}.page-inner{border:1px solid #f8f2e822;padding:18px;min-height:620px}.page h2{font:800 34px/.95 var(--display);letter-spacing:-.04em;margin:0 0 4px}.page .chapter-label{font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:#cfc4d9;margin-bottom:16px}.panels{display:grid;grid-template-columns:1fr 1fr;gap:10px}.panel{border:1px solid #f8f2e833;background:#f8f2e8;color:#2c2833;min-height:110px;padding:12px;font-size:12px;line-height:1.5;display:flex;align-items:center}.panel.wide{grid-column:1/-1;min-height:150px}.page-nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--muted);font-size:10px}.page-nav button{width:34px;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}.reader-side h3{margin:0 0 8px;font:700 18px/1.1 var(--display);letter-spacing:-.03em}.reader-side p{margin:0 0 12px;font-size:10px;line-height:1.55;color:var(--muted)}.progress{height:4px;background:#dedce0;border-radius:99px;overflow:hidden;margin:10px 0}.progress i{display:block;height:100%;width:38%;background:var(--ink)}
+@media(max-width:1100px){.app{grid-template-columns:210px minmax(0,1fr)}.main{padding:22px 26px}.hero{grid-template-columns:minmax(0,1fr) 240px;gap:22px;padding:20px}.hero-cover{width:220px}.layout{grid-template-columns:1fr}.rail-right{display:none}.grid{grid-template-columns:repeat(3,1fr)}.reader-layout{grid-template-columns:minmax(0,680px) 220px;gap:22px}}
+@media(max-width:760px){.app{display:block}.rail{display:none}.main{padding:16px}.top h1{font-size:34px}.search{display:none}.hero{grid-template-columns:1fr}.hero-cover{display:none}.grid{grid-template-columns:repeat(2,1fr)}.reader-layout{grid-template-columns:1fr}.reader-side{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><svg viewBox="0 0 24 24"><path d="M4 5.5c3.2-1.5 5.6-1.5 8 0v14c-2.4-1.5-4.8-1.5-8 0v-14Z"/><path d="M20 5.5c-3.2-1.5-5.6-1.5-8 0v14c2.4-1.5 4.8-1.5 8 0v-14Z"/></svg><span>motto</span></div>
+    <p class="kicker">Reader</p>
+    <nav class="nav">
+      <button class="nav-item active" data-view="home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/></svg>Home</button>
+      <button class="nav-item" data-view="reader"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM11 4h4v16h-4z"/></svg>Continue reading</button>
+      <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM11 4h4v16h-4zM18 5l3-1 4 15-3 1z"/></svg>Library</button>
+      <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Downloads</button>
+      <button class="nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Profile</button>
+      <button class="nav-item add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add publisher</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="rail-wallet"><p class="kicker">Wallet</p><button class="wallet-btn">Connect Wallet</button></div>
+    <p class="rail-note">Ordinary HTTPS. Not a privacy client. Your IP is visible to Sei RPC, Arweave, and your wallet provider.</p>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <div><h1>Your shelf</h1><p>Mina Park · 3 chapters · Sei testnet</p></div>
+      <div class="top-actions"><div class="search"><span></span>Paste a publisher or chapter link</div><button class="icon-btn">⌕</button><button class="icon-btn">＋</button></div>
+    </div>
+
+    <section class="home-view active" id="home-view">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="kicker">Latest from Mina Park</p>
+          <h2>The Signal<br>Chapter 3: The Key</h2>
+          <p class="byline">Chapter 3 · 0.001 SEI · Published directly by the publisher</p>
+          <p class="desc">The relay is open. A key turns in a lock she never installed, and the static finally answers back.</p>
+          <div class="meta"><span class="chip mint">Paid chapter</span><span class="chip">0.001 SEI</span><span class="chip">Network agent</span></div>
+          <div class="actions"><button class="btn lilac" data-view="reader">Read chapter</button><button class="btn secondary">Buy · 0.001 SEI</button></div>
+        </div>
+        <div class="hero-cover"><span class="cover-mark">Mina Park</span><div class="cover-type"><small>The Signal · Chapter Three</small>The<br>Key</div></div>
+      </div>
+
+      <div class="layout">
+        <div>
+          <div class="section-head"><h3>From your publishers</h3><a href="#">Open Mina Park →</a></div>
+          <div class="grid">
+            <a class="book" data-view="reader"><div class="cover" style="background:linear-gradient(155deg,#7d6b9e 0 44%,#3f3559 44% 63%,#d98b70 63%)"><div class="type"><small>The Signal · Chapter Three</small>The<br>Key</div></div><h4>The Signal — Chapter 3: The Key</h4><p>Chapter 3 · 0.001 SEI</p><div class="row"><span class="price">0.001 SEI</span><span class="state">Latest</span></div></a>
+            <a class="book" data-view="reader"><div class="cover" style="background:linear-gradient(155deg,#8fb8a7 0 44%,#315b55 44% 63%,#e4b07a 63%)"><div class="type"><small>The Signal · Chapter Two</small>The<br>Relay</div></div><h4>The Signal — Chapter 2: The Relay</h4><p>Chapter 2 · 0.001 SEI</p><div class="row"><span class="price">0.001 SEI</span><span class="state">Owned</span></div></a>
+            <a class="book" data-view="reader"><div class="cover" style="background:linear-gradient(155deg,#c68fa5 0 44%,#6e3e59 44% 63%,#e6c987 63%)"><div class="type"><small>The Signal · Chapter One</small>Static</div></div><h4>The Signal — Chapter 1: Static</h4><p>Chapter 1 · Free</p><div class="row"><span class="price">Free</span><span class="state">Saved</span></div></a>
+          </div>
+          <div class="section-head" style="margin-top:28px"><h3>Recently read</h3><a href="#">Library →</a></div>
+          <div class="grid">
+            <a class="book" data-view="reader"><div class="cover" style="background:linear-gradient(155deg,#8d9ec9 0 44%,#394665 44% 63%,#d9a486 63%)"><div class="type"><small>Northbound Press</small>North<br>Bound</div></div><h4>Northbound</h4><p>Chapter 1 · Free preview</p><div class="row"><span class="price">Free</span><span class="state">Read 38%</span></div></a>
+            <a class="book"><div class="cover" style="background:linear-gradient(155deg,#b9a36e 0 44%,#5f5134 44% 63%,#9db8a0 63%)"><div class="type"><small>Glass Harbor</small>Glass<br>Harbor</div></div><h4>Glass Harbor</h4><p>Chapter 1 · Free preview</p><div class="row"><span class="price">Free</span><span class="state">Saved</span></div></a>
+            <a class="book"><div class="cover" style="background:linear-gradient(155deg,#7f9e9a 0 44%,#31524f 44% 63%,#e0b080 63%)"><div class="type"><small>Ember Route</small>Ember<br>Route</div></div><h4>Ember Route</h4><p>3 chapters · 0.002 SEI</p><div class="row"><span class="price">3 chapters</span><span class="state">Following</span></div></a>
+          </div>
+        </div>
+
+        <aside class="rail-right">
+          <div class="publisher-card">
+            <div class="head"><div class="avatar">M</div><div><strong>Mina Park</strong><small>@mina · following</small></div></div>
+            <p>Fantasy, quiet horror, and strange little adventures. The Signal is serialized directly from the publisher.</p>
+            <button class="btn secondary">Open publisher page</button>
+            <div class="detail-list"><div class="detail-row"><span>Chapters</span><strong>3</strong></div><div class="detail-row"><span>Network</span><strong>Sei testnet</strong></div><div class="detail-row"><span>Delivery</span><strong>Network agent</strong></div><div class="detail-row"><span>Discovery</span><strong>None</strong></div></div>
+          </div>
+          <div class="note">Follows are local. There is no global feed. Publishers share links directly; your library stays yours.</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="reader-view" id="reader-view">
+      <div class="reader-top"><button class="back" data-view="home">←</button><div class="title"><strong>The Signal — Chapter 3: The Key</strong><small>Mina Park · Chapter 3 · Paid chapter</small></div><button class="icon-btn">↗</button></div>
+      <div class="reader-layout">
+        <div>
+          <div class="page"><div class="page-inner"><h2>THE SIGNAL</h2><div class="chapter-label">Chapter Three · The Key</div><div class="panels"><div class="panel wide">The relay was buried under the old observatory. Every door opened with the same word.</div><div class="panel">A key turned in a lock she never installed.</div><div class="panel">The static answered back.</div><div class="panel wide">She had been listening for a signal. It had been listening for her.</div></div></div></div>
+          <div class="page-nav"><button>‹</button><span>Page 1 of 4 · 38% read</span><button>›</button></div>
+        </div>
+        <aside class="reader-side">
+          <h3>In this chapter</h3><p>Published directly by Mina Park. The publisher can go offline; an authorized agent releases the chapter key after purchase.</p>
+          <div class="progress"><i></i></div>
+          <div class="detail-list"><div class="detail-row"><span>Publisher</span><strong>Mina Park</strong></div><div class="detail-row"><span>Delivery</span><strong>Network agent</strong></div><div class="detail-row"><span>Content</span><strong>Arweave</strong></div><div class="detail-row"><span>Network</span><strong>Sei testnet</strong></div></div>
+          <div class="note" style="margin-top:14px">Downloaded chapters stay readable offline. The entitlement stays in your wallet.</div>
+        </aside>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+const views = document.querySelectorAll('[data-view]');
+function show(name) {
+  document.querySelectorAll('.home-view,.reader-view').forEach((view) => view.classList.toggle('active', view.id === name + '-view'));
+  document.querySelectorAll('.nav-item').forEach((item) => item.classList.toggle('active', item.dataset.view === name));
+  window.scrollTo(0, 0);
+}
+views.forEach((button) => button.addEventListener('click', () => { if (button.dataset.view) show(button.dataset.view); }));
+</script>
+</body>
+</html>
