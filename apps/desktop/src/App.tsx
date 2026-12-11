@@ -89,6 +89,7 @@ export function App() {
 
   useEffect(() => {
     void refreshAgentStatus();
+    void checkTor();
   }, []);
 
   function update(key: keyof DesktopSettings, value: string) {
