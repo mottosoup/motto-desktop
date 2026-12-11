@@ -16,9 +16,10 @@ function hash(value: string): number {
 
 export function Cover({ title, seed, className = "" }: { title: string; seed: string; className?: string }) {
   const style: CSSProperties = { background: GRADIENTS[hash(seed) % GRADIENTS.length] };
+  const coverTitle = title.includes(":") ? title.split(":").pop()!.trim() : title;
   return (
     <div className={`cover ${className}`} style={style}>
-      <b>{title}</b>
+      <b>{coverTitle}</b>
     </div>
   );
 }
