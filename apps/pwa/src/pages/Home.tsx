@@ -7,7 +7,6 @@ import { usePublisherCatalog } from "../catalog.js";
 import {
   currentPublisher,
   demoPublisher,
-  ensureDemoFollow,
   loadFollows,
   setCurrentPublisher,
   type PublisherProfile,
@@ -21,7 +20,6 @@ export function Home() {
   const [tab, setTab] = useState<"latest" | "catalog">("latest");
 
   useEffect(() => {
-    ensureDemoFollow();
     const next = loadFollows();
     setFollows(next);
     setPublisher(currentPublisher() ?? next[0]);

@@ -8,8 +8,8 @@ export type PublisherProfile = {
   accent: string;
 };
 
-const FOLLOWS_KEY = "motto.follows";
-const CURRENT_KEY = "motto.currentPublisher";
+const FOLLOWS_KEY = "motto.follows.v2";
+const CURRENT_KEY = "motto.currentPublisher.v2";
 
 const demoAddress = (import.meta.env.VITE_DEMO_PUBLISHER ?? "").toLowerCase() as Address;
 
@@ -67,19 +67,13 @@ export function unfollowPublisher(address: string): PublisherProfile[] {
 export function currentPublisher(): PublisherProfile | undefined {
   const stored = localStorage.getItem(CURRENT_KEY);
   if (stored) return profileFor(stored);
-  return loadFollows()[0] ?? demoPublisher;
+  return loadFollows()[0];
 }
 
 export function setCurrentPublisher(address: string): void {
   localStorage.setItem(CURRENT_KEY, address.toLowerCase());
 }
 
-export function ensureDemoFollow(): void {
-  if (demoPublisher && loadFollows().length === 0) {
-    saveFollows([demoPublisher]);
-    setCurrentPublisher(demoPublisher.address);
-  }
-}
 
 export function parsePublisherLink(value: string): Address | undefined {
   const address = value.match(/0x[0-9a-fA-F]{40}/)?.[0];
