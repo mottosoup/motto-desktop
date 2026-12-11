@@ -20,6 +20,10 @@ VITE_SEI_RPC_URL=https://evm-rpc-testnet.sei-apis.com \
 VITE_MOTTO_MARKET_ADDRESS=0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999 \
 VITE_ARWEAVE_GATEWAY=https://motto.mottosoup.com/arweave \
 VITE_DEMO_CHAPTER_ID=0x28efdd7dfa1980db126073516cc92eb41384bb0a34047d01806f19baf6b391d8 \
+VITE_DEMO_PUBLISHER=0x28972972eA7c8d436F2B522CE50819Cd523958Dc \
+VITE_DEMO_PUBLISHER_NAME="Mina Park" \
+VITE_DEMO_PUBLISHER_HANDLE=mina \
+VITE_DEMO_PUBLISHER_BIO="Fantasy, quiet horror, and strange little adventures." \
 pnpm --filter @motto/pwa build
 
 cd apps/pwa

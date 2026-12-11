@@ -119,5 +119,7 @@ export function usePublisherCatalog(publisher?: Address) {
     queryKey: ["catalog", sei.id, publisher],
     enabled: Boolean(publisher && publicClient && hasMarket),
     queryFn: () => fetchCatalog(publicClient!, publisher!),
+    staleTime: 60_000,
+    retry: 1,
   });
 }
