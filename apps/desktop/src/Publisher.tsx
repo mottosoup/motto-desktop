@@ -200,84 +200,101 @@ export function Publisher() {
   }
 
   return (
-    <section className="panel">
-      <h2>Publisher</h2>
-      <p>
-        Upload a chapter to Arweave through Tor, sign its manifest with the connected external wallet, then
-        publish it on Sei. Arweave fees are paid by the imported Arweave key.
-      </p>
-      <div className="actions">
-        <button className={mode === "free" ? "" : "quiet"} onClick={() => setMode("free")}>Free</button>
-        <button className={mode === "paid" ? "" : "quiet"} onClick={() => setMode("paid")}>Paid</button>
-      </div>
-      <label>
-        Arweave JWK
-        <input type="file" accept="application/json,.json" onChange={(event) => importKey(event.target.files?.[0] ?? null)} />
-      </label>
-      {arweaveKeyAddress ? <p className="fine">Arweave address {arweaveKeyAddress}</p> : null}
-      <label>
-        Chapter file
-        <input type="file" onChange={(event) => {
-          setFile(event.target.files?.[0] ?? null);
-          setPrepared(null);
-          setPreparedContentTx("");
-          setPreparedChapterId(null);
-        }} />
-      </label>
-      <label>
-        Title
-        <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={file?.name ?? "Chapter title"} />
-      </label>
-      <label>
-        Chapter index
-        <input value={chapterIndex} onChange={(event) => {
-          setChapterIndex(event.target.value);
-          setPrepared(null);
-          setPreparedContentTx("");
-          setPreparedChapterId(null);
-        }} inputMode="numeric" />
-      </label>
-      {mode === "paid" ? (
-        <>
-          <Offers initialChapterId={preparedChapterId ?? ""} onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
-          <label>
-            Price in SEI
-            <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
-          </label>
-          <label>
-            Agent descriptors
-            <textarea
-              value={agentJson}
-              onChange={(event) => setAgentJson(event.target.value)}
-              placeholder='[{"version":1,"type":"motto.agent",...}]'
-              rows={5}
-            />
-          </label>
-        </>
-      ) : null}
-      {mode === "paid" ? (
-        <>
-          <button disabled={!jwk || !file || !address} onClick={preparePaid}>
-            Prepare paid content
-          </button>
-          {preparedChapterId ? <p className="fine">Chapter ID: <code>{preparedChapterId}</code></p> : null}
-        </>
-      ) : null}
-      <button disabled={!jwk || !file || !address || !walletClient} onClick={publishChapter}>
-        Publish {mode} chapter
-      </button>
-      {status ? <p className="status">{status}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
-      {published ? (
-        <div className="update-card">
-          <strong>Published</strong>
-          <code>motto://chapter/{published.chapterId}/ar://{published.manifestTxId}</code>
+    <section className="pub-studio">
+      <div className="pub-studio-head">
+        <div>
+          <p className="pub-kicker">Publisher</p>
+          <h2>Publish a chapter</h2>
+          <p>Upload through Tor, sign with your wallet, and publish directly to Sei. No store, team, or approval queue.</p>
         </div>
-      ) : null}
-      <p className="fine">
+        <div className="pub-mode">
+          <button className={mode === "free" ? "active" : ""} onClick={() => setMode("free")}>Free</button>
+          <button className={mode === "paid" ? "active" : ""} onClick={() => setMode("paid")}>Paid</button>
+        </div>
+      </div>
+
+      <div className="pub-steps">
+        <span className="done">1</span><i /><span className={jwk && file ? "done" : "current"}>2</span><i /><span className={preparedChapterId || mode === "free" ? "current" : ""}>3</span>
+      </div>
+
+      <div className="pub-grid">
+        <div className="pub-card">
+          <h3>Source</h3>
+          <label>
+            Arweave JWK
+            <input type="file" accept="application/json,.json" onChange={(event) => importKey(event.target.files?.[0] ?? null)} />
+          </label>
+          {arweaveKeyAddress ? <p className="fine">Arweave address {arweaveKeyAddress}</p> : null}
+          <label>
+            Chapter file
+            <input type="file" onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setPrepared(null);
+              setPreparedContentTx("");
+              setPreparedChapterId(null);
+            }} />
+          </label>
+          <label>
+            Title
+            <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={file?.name ?? "Chapter title"} />
+          </label>
+          <label>
+            Chapter index
+            <input value={chapterIndex} onChange={(event) => {
+              setChapterIndex(event.target.value);
+              setPrepared(null);
+              setPreparedContentTx("");
+              setPreparedChapterId(null);
+            }} inputMode="numeric" />
+          </label>
+        </div>
+
+        <div className="pub-card">
+          <h3>{mode === "free" ? "Free chapter" : "Paid chapter"}</h3>
+          {mode === "paid" ? (
+            <>
+              <Offers initialChapterId={preparedChapterId ?? ""} onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
+              <label>
+                Price in SEI
+                <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
+              </label>
+              <label>
+                Agent descriptors
+                <textarea
+                  value={agentJson}
+                  onChange={(event) => setAgentJson(event.target.value)}
+                  placeholder='[{"version":1,"type":"motto.agent",...}]'
+                  rows={5}
+                />
+              </label>
+              <button className="pub-secondary" disabled={!jwk || !file || !address} onClick={preparePaid}>
+                Prepare paid content
+              </button>
+              {preparedChapterId ? <p className="fine">Chapter ID: <code>{preparedChapterId}</code></p> : null}
+            </>
+          ) : (
+            <p className="fine">The chapter is uploaded as plaintext. No wallet is needed to read it.</p>
+          )}
+          <button className="pub-primary" disabled={!jwk || !file || !address || !walletClient} onClick={publishChapter}>
+            Publish {mode} chapter
+          </button>
+          {status ? <p className="status">{status}</p> : null}
+          {error ? <p className="error">{error}</p> : null}
+          {published ? (
+            <div className="pub-published">
+              <strong>Published</strong>
+              <code>motto://chapter/{published.chapterId}/ar://{published.manifestTxId}</code>
+              <button className="pub-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${published.chapterId}/ar://${published.manifestTxId}`)}>Copy link</button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <p className="pub-foot">
         Paid publishing currently takes signed agent descriptors directly. Open offers and automatic
         portfolio selection are implemented in the protocol and agent service; the full offer UI is next.
       </p>
     </section>
+
   );
 }
