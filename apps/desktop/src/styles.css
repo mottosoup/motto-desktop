@@ -36,3 +36,6 @@ footer { border-top: 1px solid #d8cec0; margin-top: 30px; padding-top: 14px; fon
 .header-side { display: grid; justify-items: end; gap: 8px; }
 .wallet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; }
 .wallet button { padding: 6px 10px; font-size: 12px; }
+.wallet-empty { display: grid; gap: 4px; max-width: 300px; text-align: right; }
+.wallet-empty span { font-size: 12px; font-weight: 650; }
+.wallet-empty small { font-size: 11px; line-height: 1.4; color: #716a72; }

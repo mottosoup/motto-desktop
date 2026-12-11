@@ -63,3 +63,6 @@ footer { display: flex; justify-content: space-between; gap: 16px; border-top: 1
   .link-row { flex-direction: column; }
   footer { flex-direction: column; }
 }
+.wallet-empty { display: grid; gap: 4px; max-width: 300px; }
+.wallet-empty span { font-size: 13px; font-weight: 650; }
+.wallet-empty small { font-size: 11px; line-height: 1.4; color: #716a72; }

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { WalletButton } from "../components/WalletButton.js";
 
 export function Home() {
   const navigate = useNavigate();
@@ -26,9 +25,6 @@ export function Home() {
           Motto is a non-custodial comics marketplace. Publishers share links; readers keep their library
           in their wallet and on their device.
         </p>
-        <div className="wallet-row">
-          <WalletButton />
-        </div>
       </div>
 
       <div className="panel">
