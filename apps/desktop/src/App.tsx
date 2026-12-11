@@ -191,6 +191,7 @@ export function App() {
     settings: { title: "Settings", copy: "Tor, updates, Arweave diagnostics, and network configuration." },
   };
   const current = titles[tab];
+  const recent = library[0];
 
   return (
     <div className="native-shell">
@@ -242,8 +243,9 @@ export function App() {
                 <div className="native-reader-hero">
                   <div>
                     <p className="native-kicker">Reader</p>
-                    <h2>Read the chapter.<br />Own the access.</h2>
-                    <p>No discovery feed. Publishers share links directly. Free chapters need no wallet.</p>
+                    <h2>{recent?.title ?? "Read the chapter."}<br />{recent ? "Continue where you left off." : "Own the access."}</h2>
+                    <p>{recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Publishers share links directly. Free chapters need no wallet."}</p>
+                    {recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
                   <div className="native-hero-art">
                     <span>THE<br />SIGNAL</span><span>STATIC</span><span>RELAY</span>
