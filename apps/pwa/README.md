@@ -44,3 +44,7 @@ pnpm --filter @motto/pwa e2e:paid
 ```
 
 Covers external-wallet purchase, agent key release, HPKE unwrap, content decryption, and rendering. Screenshot: `/tmp/motto-pwa-paid.png`.
+
+## Deployment
+
+Build with the target Sei network and contract address, then deploy the generated `dist` directory to Cloudflare Pages. The `_redirects` file provides the SPA fallback for chapter routes.

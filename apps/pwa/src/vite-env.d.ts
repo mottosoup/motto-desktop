@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_MOTTO_MARKET_ADDRESS?: string;
   readonly VITE_ARWEAVE_GATEWAY?: string;
   readonly VITE_WALLETCONNECT_PROJECT_ID?: string;
+  readonly VITE_DEMO_CHAPTER_ID?: string;
 }
 
 interface ImportMeta {
