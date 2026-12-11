@@ -19,6 +19,7 @@ VITE_SEI_CHAIN_ID=1328 \
 VITE_SEI_RPC_URL=https://evm-rpc-testnet.sei-apis.com \
 VITE_MOTTO_MARKET_ADDRESS=0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999 \
 VITE_ARWEAVE_GATEWAY=https://motto.mottosoup.com/arweave \
+VITE_WALLETCONNECT_PROJECT_ID=feb8a0e30bb3716d5233f91ca58c4875 \
 VITE_DEMO_CHAPTER_ID=0x28efdd7dfa1980db126073516cc92eb41384bb0a34047d01806f19baf6b391d8 \
 VITE_DEMO_PUBLISHER=0x28972972eA7c8d436F2B522CE50819Cd523958Dc \
 VITE_DEMO_PUBLISHER_NAME="Mina Park" \
@@ -36,3 +37,16 @@ The deployed build is testnet-only. It is not private and does not use Tor. The 
 ## Hosted paid-flow verification
 
 On 2026-12-11, a fresh funded testnet buyer completed the hosted flow against chapter `0xe67bb958bebf58b24c465982eb2618f9168287b803e49adbacf8b118ac1a7165`: external wallet connect, 0.001 SEI purchase, agent key release, HPKE unwrap, and decrypted page rendering. The buyer address was `0x9F051C819881fB4DB9e2c890E8D701D8Bc4844fb`.
+
+## WalletConnect
+
+The hosted build uses WalletConnect project ID `feb8a0e30bb3716d5233f91ca58c4875`.
+
+In Reown Cloud, allow these origins for the project:
+
+- `https://motto.mottosoup.com`
+- `https://motto-pwa.pages.dev`
+- `https://*.motto-pwa.pages.dev`
+- `http://localhost:4173`
+
+`localhost` is permitted by WalletConnect by default; the production origins must be allowlisted before relying on the hosted build.

@@ -16,7 +16,7 @@ Required environment:
 - `VITE_SEI_RPC_URL` — Sei EVM RPC
 - `VITE_MOTTO_MARKET_ADDRESS` — deployed MottoMarket address
 - `VITE_ARWEAVE_GATEWAY` — Arweave gateway
-- `VITE_WALLETCONNECT_PROJECT_ID` — optional WalletConnect project ID for mobile/external wallet QR connections
+- `VITE_WALLETCONNECT_PROJECT_ID` — WalletConnect/Reown project ID for mobile/external wallet QR connections; allow the deployment origins in Reown Cloud
 
 ## Scope
 

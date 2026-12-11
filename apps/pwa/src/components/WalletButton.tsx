@@ -45,6 +45,11 @@ export function WalletButton() {
   const message = error?.message.includes("Provider not found")
     ? "Open in your wallet app to connect."
     : error?.message;
+  const label = (id: string) => {
+    if (id === "walletConnect") return "WalletConnect";
+    if (id === "injected") return "Browser wallet";
+    return "Wallet";
+  };
 
   if (available.length === 0) {
     return <span className="wallet-hint">No wallet</span>;
@@ -55,7 +60,7 @@ export function WalletButton() {
       {available.map((connector) => (
         <button key={connector.uid} className="wallet-chip" disabled={isPending} onClick={() => connect({ connector })}>
           <Icon name="wallet" />
-          {isPending ? "Connecting…" : "Connect"}
+          {isPending ? "Connecting…" : label(connector.id)}
         </button>
       ))}
       {message ? <small className="wallet-error">{message}</small> : null}
