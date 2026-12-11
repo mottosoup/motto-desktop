@@ -68,3 +68,13 @@ footer { border-top: 1px solid #d8cec0; margin-top: 30px; padding-top: 14px; fon
 .pub-published code { font-size: 10px; overflow-wrap: anywhere; color: #dce8e0; }
 .pub-foot { border-top: 1px solid #48424f; padding-top: 12px; margin-top: 16px; }
 @media (max-width: 760px) { .pub-grid { grid-template-columns: 1fr; } .pub-studio-head { display: block; } .pub-mode { margin-top: 12px; width: fit-content; } }
+.pub-stories { border: 1px solid #48424f; border-radius: 14px; background: #24212c; padding: 14px 16px; margin: 0 0 14px; }
+.pub-stories-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.pub-stories-head h3 { margin: 0; font-size: 17px; }
+.pub-stories-head span { font-size: 10px; color: #b5aebd; }
+.pub-story-row { display: flex; align-items: center; gap: 11px; padding: 9px 0; border-top: 1px solid #48424f; }
+.pub-story-num { width: 28px; height: 28px; border-radius: 8px; background: #e6dff1; color: #2d2636; display: grid; place-items: center; font: 800 12px var(--display, system-ui); flex-shrink: 0; }
+.pub-story-row div { flex: 1; }
+.pub-story-row strong { display: block; font-size: 12px; }
+.pub-story-row small { display: block; font-size: 10px; color: #b5aebd; margin-top: 2px; }
+.pub-story-row code { font-size: 9px; color: #b5aebd; }

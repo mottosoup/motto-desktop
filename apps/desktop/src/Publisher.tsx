@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAccount, usePublicClient, useWalletClient } from "wagmi";
 import {
   AgentDescriptorSchema,
@@ -14,7 +14,7 @@ import {
   type ChapterManifest,
 } from "@motto/protocol";
 import type { JWKInterface } from "arweave";
-import { parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
+import { formatEther, parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
 import { arweaveAddress, arweaveIdToBytes32, uploadData } from "./publisher.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { Offers } from "./Offers.js";
@@ -46,6 +46,34 @@ export function Publisher() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [published, setPublished] = useState<{ chapterId: Hex; manifestTxId: string } | null>(null);
+  const [stories, setStories] = useState<Array<{ id: Hex; index: number; free: boolean; price: bigint }>>([]);
+
+  useEffect(() => {
+    if (!publicClient || !address || !hasMarket || !marketAddress) return;
+    const market = marketAddress;
+    let active = true;
+    void (async () => {
+      const ids = (await publicClient.readContract({
+        address: market,
+        abi: mottoMarketAbi,
+        functionName: "getPublisherChapters",
+        args: [address],
+      })) as readonly Hex[];
+      const rows = await Promise.all(
+        ids.map(async (id) => {
+          const chapter = (await publicClient.readContract({
+            address: market,
+            abi: mottoMarketAbi,
+            functionName: "getChapter",
+            args: [id],
+          })) as { chapterIndex: bigint; free: boolean; price: bigint; exists: boolean };
+          return chapter.exists ? { id, index: Number(chapter.chapterIndex), free: chapter.free, price: chapter.price } : undefined;
+        }),
+      );
+      if (active) setStories(rows.filter((row): row is NonNullable<typeof row> => Boolean(row)).sort((a, b) => a.index - b.index));
+    })().catch(() => undefined);
+    return () => { active = false; };
+  }, [address, publicClient, published]);
 
   async function importKey(input: File | null) {
     if (!input) return;
@@ -215,6 +243,18 @@ export function Publisher() {
 
       <div className="pub-steps">
         <span className="done">1</span><i /><span className={jwk && file ? "done" : "current"}>2</span><i /><span className={preparedChapterId || mode === "free" ? "current" : ""}>3</span>
+      </div>
+
+      <div className="pub-stories">
+        <div className="pub-stories-head"><h3>Your stories</h3><span>{stories.length} published</span></div>
+        {stories.length === 0 ? <p className="fine">No chapters published from this wallet yet.</p> : null}
+        {stories.map((story) => (
+          <div className="pub-story-row" key={story.id}>
+            <span className="pub-story-num">{story.index}</span>
+            <div><strong>Chapter {story.index}</strong><small>{story.free ? "Free" : `${formatEther(story.price)} SEI`}</small></div>
+            <code>{story.id.slice(0, 10)}…</code>
+          </div>
+        ))}
       </div>
 
       <div className="pub-grid">
