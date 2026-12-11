@@ -5,10 +5,12 @@ The testnet Reader PWA is hosted on Cloudflare Pages.
 - Production URL: https://motto.mottosoup.com/
 - Pages project: `motto-pwa`
 - Fallback URL: https://motto-pwa.pages.dev/
-- Demo chapter: https://motto.mottosoup.com/chapter/0xb85a929d4b3a7508e4de96492b97e7bfbf15cfededc90dc0f263e48f90b17b83
+- Demo comic chapter 1 (free): https://motto.mottosoup.com/chapter/0x28efdd7dfa1980db126073516cc92eb41384bb0a34047d01806f19baf6b391d8
+- Demo comic chapter 2 (paid): https://motto.mottosoup.com/chapter/0xe67bb958bebf58b24c465982eb2618f9168287b803e49adbacf8b118ac1a7165
+- Demo comic chapter 3 (paid): https://motto.mottosoup.com/chapter/0x1e8d61c38a34e594311066f97852825997a9026ca1c8d42de1379d8383f7cdd9
 - Sei testnet contract: `0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999`
 
-The custom domain uses a proxied CNAME to `motto-pwa.pages.dev`. The Pages project serves the SPA fallback and a `/arweave/*` function that proxies Arweave and serves the demo manifest/content.
+The custom domain uses a proxied CNAME to `motto-pwa.pages.dev`. The Pages project serves the SPA fallback and a `/arweave/*` function that proxies Arweave and serves the hosted comic manifests/content.
 
 ## Build and deploy
 
@@ -17,7 +19,7 @@ VITE_SEI_CHAIN_ID=1328 \
 VITE_SEI_RPC_URL=https://evm-rpc-testnet.sei-apis.com \
 VITE_MOTTO_MARKET_ADDRESS=0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999 \
 VITE_ARWEAVE_GATEWAY=https://motto.mottosoup.com/arweave \
-VITE_DEMO_CHAPTER_ID=0xb85a929d4b3a7508e4de96492b97e7bfbf15cfededc90dc0f263e48f90b17b83 \
+VITE_DEMO_CHAPTER_ID=0x28efdd7dfa1980db126073516cc92eb41384bb0a34047d01806f19baf6b391d8 \
 pnpm --filter @motto/pwa build
 
 cd apps/pwa
