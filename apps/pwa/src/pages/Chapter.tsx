@@ -185,9 +185,19 @@ export function ChapterPage() {
 
   useEffect(() => {
     if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl) {
-      showFree(manifest.content, manifest.contentHash as Hex).catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "Could not load chapter");
-      });
+      showFree(manifest.content, manifest.contentHash as Hex)
+        .then(() => {
+          saveLibraryItem({
+            chapterId: chapterId!,
+            title: manifest.title,
+            publisher: chapter.publisher,
+            content: manifest.content,
+            savedAt: Date.now(),
+          });
+        })
+        .catch((cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : "Could not load chapter");
+        });
     }
   }, [manifest, chapter, contentUrl]);
 
@@ -305,7 +315,7 @@ export function ChapterPage() {
               <p className="byline">Chapter {Number(chapter.chapterIndex)} · {paid ? "Paid chapter" : "Free chapter"}</p>
               <div className="title-meta">
                 {paid ? <span className="chip">{formatEther(chapter.price)} SEI</span> : <span className="chip mint">Free</span>}
-                {owned ? <span className="chip mint">Owned</span> : null}
+                {owned ? <span className="chip mint">{paid ? "Owned" : "Saved"}</span> : null}
                 {pending ? <span className="chip apricot">Preparing</span> : null}
               </div>
               <p className="title-desc">

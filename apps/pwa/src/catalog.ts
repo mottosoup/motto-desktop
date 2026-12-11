@@ -48,7 +48,7 @@ export async function fetchCatalog(
     args: [publisher],
   })) as readonly Hex[];
 
-  const chapters = await Promise.all(
+  const onChain = await Promise.all(
     ids.map(async (id) => {
       try {
         const chapter = (await publicClient.readContract({
@@ -57,7 +57,28 @@ export async function fetchCatalog(
           functionName: "getChapter",
           args: [id],
         })) as OnChainChapter;
-        if (!chapter.exists) return undefined;
+        return chapter.exists ? { id, chapter } : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+
+  const byIndex = new Map<number, { id: Hex; chapter: OnChainChapter }>();
+  for (const entry of onChain) {
+    if (!entry) continue;
+    const index = Number(entry.chapter.chapterIndex);
+    const current = byIndex.get(index);
+    const publishedAt = Number(entry.chapter.publishedAt);
+    const currentPublishedAt = current ? Number(current.chapter.publishedAt) : -1;
+    if (!current || publishedAt > currentPublishedAt || (publishedAt === currentPublishedAt && entry.id > current.id)) {
+      byIndex.set(index, entry);
+    }
+  }
+
+  const chapters = await Promise.all(
+    [...byIndex.values()].map(async ({ id, chapter }) => {
+      try {
         const raw = await fetchJson(arweaveIdFromBytes32(chapter.manifestTxId));
         const manifest = parseManifest(raw);
         if (manifest.chapterId !== id) return undefined;
@@ -87,15 +108,9 @@ export async function fetchCatalog(
     }),
   );
 
-  const byIndex = new Map<number, CatalogChapter>();
-  for (const chapter of chapters) {
-    if (!chapter) continue;
-    const current = byIndex.get(chapter.index);
-    if (!current || chapter.publishedAt > current.publishedAt || (chapter.publishedAt === current.publishedAt && chapter.id > current.id)) {
-      byIndex.set(chapter.index, chapter);
-    }
-  }
-  return [...byIndex.values()].sort((a, b) => a.index - b.index);
+  return chapters
+    .filter((chapter): chapter is CatalogChapter => chapter !== undefined)
+    .sort((a, b) => a.index - b.index);
 }
 
 export function usePublisherCatalog(publisher?: Address) {
