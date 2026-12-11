@@ -62,7 +62,9 @@ export function ChapterPage() {
   const [buying, setBuying] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [progress, setProgress] = useState(0);
   const readRef = useRef("");
+  const readerRef = useRef<HTMLDivElement>(null);
 
   const chapterQuery = useReadContract({
     chainId: sei.id,
@@ -172,6 +174,30 @@ export function ChapterPage() {
       setStatus("");
     }
   }
+
+  useEffect(() => {
+    document.body.classList.toggle("reading", Boolean(contentUrl));
+    return () => document.body.classList.remove("reading");
+  }, [contentUrl]);
+
+  useEffect(() => {
+    if (!contentUrl) return;
+    const update = () => {
+      const element = readerRef.current;
+      if (!element) return;
+      const rect = element.getBoundingClientRect();
+      const scrollable = Math.max(rect.height - window.innerHeight, 1);
+      const read = Math.min(Math.max(-rect.top, 0), scrollable);
+      setProgress(Math.round((read / scrollable) * 100));
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [contentUrl]);
 
   useEffect(() => {
     if (!chapterId) return;
@@ -332,8 +358,13 @@ export function ChapterPage() {
 
           {contentUrl ? (
             <>
-              <div className="reader-panel">
-                <img src={contentUrl} alt={manifest.title} />
+              <div className="reading-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
+              <div className="reader-panel" ref={readerRef}>
+                <img src={contentUrl} alt={manifest.title} onLoad={() => setProgress((current) => current || 0)} />
+              </div>
+              <div className="reader-end">
+                <Icon name="check" />
+                <div><strong>End of chapter</strong><span>{progress >= 99 ? "You’ve reached the end." : "Keep scrolling to finish."}</span></div>
               </div>
               <div className="reader-actions">
                 <button className="btn secondary" onClick={() => void download()} disabled={downloaded}>

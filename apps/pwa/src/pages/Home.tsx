@@ -68,6 +68,31 @@ export function Home() {
         </Link>
       </div>
 
+      {latest ? (
+        <div className="home-hero">
+          <div className="home-hero-copy">
+            <p className="eyebrow">Latest from {publisher.name}</p>
+            <h2>{latest.title}</h2>
+            <p className="byline">Chapter {latest.index} · {latest.free ? "Free" : `${formatEther(latest.price)} SEI`} · Published directly by the publisher</p>
+            <p className="home-hero-desc">
+              {latest.free
+                ? "A free chapter from this publisher. No wallet, purchase, or agent is required."
+                : "The next chapter is live. Buying gives your wallet an entitlement; a network agent releases the key after payment."}
+            </p>
+            <div className="title-meta">
+              {latest.free ? <span className="chip mint">Free</span> : <span className="chip">Paid chapter</span>}
+              <span className="chip">{latest.free ? "No wallet" : `${formatEther(latest.price)} SEI`}</span>
+              <span className="chip">Sei testnet</span>
+            </div>
+            <div className="home-hero-actions">
+              <Link className="btn lilac" to={`/chapter/${latest.id}`}>Read chapter</Link>
+              <Link className="btn secondary" to={`/publisher/${publisher.address}`}>Publisher page</Link>
+            </div>
+          </div>
+          <Cover title={latest.title} seed={latest.id} className="home-hero-cover" />
+        </div>
+      ) : null}
+
       {catalog.isLoading ? <p className="muted small">Reading Sei…</p> : null}
       {catalog.error ? <div className="notice danger"><Icon name="warning" /><span>Could not load this publisher’s catalog.</span></div> : null}
       {!catalog.isLoading && chapters.length === 0 ? (
@@ -78,18 +103,9 @@ export function Home() {
         </div>
       ) : null}
 
-      {tab === "latest" && latest ? (
+      {tab === "latest" ? (
         <>
-          <Link className="continue-card" to={`/chapter/${latest.id}`}>
-            <Cover title={latest.title} seed={latest.id} />
-            <div className="continue-info">
-              <p className="eyebrow">{publisher.name}</p>
-              <h3>{latest.title}</h3>
-              <p className="byline">Chapter {latest.index} · {latest.free ? "Free" : `${formatEther(latest.price)} SEI`}</p>
-              <span className="btn primary compact">Read chapter</span>
-            </div>
-          </Link>
-          <div className="section-title"><h2>All chapters</h2></div>
+          <div className="section-title"><h2>All chapters</h2><Link className="text-btn" to={`/publisher/${publisher.address}`}>Open publisher <Icon name="next" /></Link></div>
           <div className="book-grid">
             {ordered.map((chapter) => (
               <Link className="book-card" key={chapter.id} to={`/chapter/${chapter.id}`}>
