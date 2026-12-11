@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useAccount, usePublicClient, useReadContract, useWalletClient } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useSwitchChain, useWalletClient } from "wagmi";
 import { formatEther, hexToBytes, sha256, type Hex } from "viem";
 import {
   computeChapterId,
@@ -46,7 +46,8 @@ type Purchase = {
 export function ChapterPage() {
   const { chapterId: rawId } = useParams();
   const chapterId = rawId as Hex | undefined;
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
+  const { switchChainAsync } = useSwitchChain();
   const publicClient = usePublicClient({ chainId: sei.id });
   const { data: walletClient } = useWalletClient();
   const [contentUrl, setContentUrl] = useState("");
@@ -189,6 +190,15 @@ export function ChapterPage() {
     }
     setBuying(true);
     setError("");
+    if (chainId !== sei.id) {
+      try {
+        await switchChainAsync({ chainId: sei.id });
+      } catch (cause) {
+        setBuying(false);
+        setError(cause instanceof Error ? cause.message : "Switch your wallet to Sei testnet.");
+        return;
+      }
+    }
     setStatus("Creating chapter key…");
     try {
       const pair = await generateHpkeKeyPair();
