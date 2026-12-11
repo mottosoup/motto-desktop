@@ -7,7 +7,8 @@ import { Publisher } from "./Publisher.js";
 import { WalletE2E } from "./WalletE2E.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
 import { loadLibrary } from "./library.js";
-import type { Hex } from "viem";
+import { useNativeCatalog } from "./catalog.js";
+import { formatEther, type Hex } from "viem";
 
 type Tab = "reader" | "publisher" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
@@ -43,6 +44,7 @@ export function App() {
   const [chapterInput, setChapterInput] = useState("");
   const [openChapter, setOpenChapter] = useState<Hex | null>(null);
   const [library, setLibrary] = useState(loadLibrary);
+  const [publisherAddress, setPublisherAddress] = useState<`0x${string}` | undefined>();
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
@@ -193,6 +195,8 @@ export function App() {
   };
   const current = titles[tab];
   const recent = library[0];
+  const catalog = useNativeCatalog(publisherAddress);
+  const featured = catalog.data?.[catalog.data.length - 1];
 
   return (
     <div className="native-shell">
@@ -244,9 +248,9 @@ export function App() {
                 <div className="native-reader-hero">
                   <div>
                     <p className="native-kicker">Reader</p>
-                    <h2>{recent?.title ?? "Read the chapter."}<br />{recent ? "Continue where you left off." : "Own the access."}</h2>
-                    <p>{recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Publishers share links directly. Free chapters need no wallet."}</p>
-                    {recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
+                    <h2>{featured?.title ?? recent?.title ?? "Read the chapter."}<br />{featured || recent ? "Continue where you left off." : "Own the access."}</h2>
+                    <p>{featured ? `${featured.free ? "Free" : `${formatEther(featured.price)} SEI`} · Chapter ${featured.index} · ${featured.publisher.slice(0, 6)}…${featured.publisher.slice(-4)}` : recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Publishers share links directly. Free chapters need no wallet."}</p>
+                    {featured ? <button className="native-hero-cta" onClick={() => setOpenChapter(featured.id)}>Read latest chapter</button> : recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
                   <div className="native-hero-art">
                     <span>THE<br />SIGNAL</span><span>STATIC</span><span>RELAY</span>
@@ -259,24 +263,38 @@ export function App() {
                   </div>
                   <div className="native-open-row">
                     <input value={chapterInput} onChange={(event) => setChapterInput(event.target.value)} placeholder="motto://chapter/0x… or 0x…" />
-                    <button disabled={!/0x[0-9a-fA-F]{64}/.test(chapterInput)} onClick={() => {
-                      const match = chapterInput.match(/0x[0-9a-fA-F]{64}/);
-                      if (match) setOpenChapter(match[0] as Hex);
-                    }}>Open chapter</button>
+                    <button disabled={!/0x[0-9a-fA-F]{40}/.test(chapterInput)} onClick={() => {
+                      const chapter = chapterInput.match(/0x[0-9a-fA-F]{64}/)?.[0];
+                      const publisher = chapterInput.match(/0x[0-9a-fA-F]{40}/)?.[0];
+                      if (chapter) setOpenChapter(chapter as Hex);
+                      else if (publisher) setPublisherAddress(publisher as `0x${string}`);
+                    }}>Open</button>
                   </div>
                 </div>
-                <div className="native-section-head"><h2>On this device</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
-                {library.length === 0 ? <p className="native-empty">No chapters yet. Open a publisher link to start.</p> : (
+                <div className="native-section-head"><h2>{publisherAddress ? "Publisher catalog" : "On this device"}</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
+                {catalog.isLoading ? <p className="native-empty">Reading Sei through Tor…</p> : null}
+                {catalog.error ? <p className="native-error">Could not load this publisher.</p> : null}
+                {catalog.data && catalog.data.length > 0 ? (
+                  <div className="native-grid">
+                    {[...catalog.data].reverse().map((chapter) => (
+                      <button className="native-book" key={chapter.id} onClick={() => setOpenChapter(chapter.id)}>
+                        <div className="native-cover">{chapter.title.includes(":") ? chapter.title.split(":").pop() : chapter.title}</div>
+                        <strong>{chapter.title}</strong>
+                        <small>Chapter {chapter.index} · {chapter.free ? "Free" : `${formatEther(chapter.price)} SEI`}</small>
+                      </button>
+                    ))}
+                  </div>
+                ) : !publisherAddress && library.length === 0 ? <p className="native-empty">No chapters yet. Open a publisher link to start.</p> : !publisherAddress ? (
                   <div className="native-grid">
                     {library.map((item) => (
                       <button className="native-book" key={item.chapterId} onClick={() => setOpenChapter(item.chapterId as Hex)}>
-                        <div className="native-cover">{item.title.slice(0, 1)}</div>
+                        <div className="native-cover">{item.title}</div>
                         <strong>{item.title}</strong>
                         <small>{item.publisher.slice(0, 6)}…{item.publisher.slice(-4)}</small>
                       </button>
                     ))}
                   </div>
-                )}
+                ) : null}
               </section>
             )
           ) : null}
