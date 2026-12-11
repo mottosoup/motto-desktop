@@ -18,9 +18,14 @@ import {
   verifyManifest,
 } from "@motto/protocol";
 import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "../arweave.js";
+import { Cover } from "../components/Cover.js";
+import { Icon } from "../components/Icon.js";
+import { WalletButton } from "../components/WalletButton.js";
 import { hasMarket, marketAddress, sei } from "../config.js";
+import { getDownload, saveDownload } from "../downloads.js";
 import { saveLibraryItem } from "../library.js";
 import { loadKey, saveKey } from "../keystore.js";
+import { profileFor } from "../publishers.js";
 
 type Chapter = {
   publisher: `0x${string}`;
@@ -51,9 +56,12 @@ export function ChapterPage() {
   const publicClient = usePublicClient({ chainId: sei.id });
   const { data: walletClient } = useWalletClient();
   const [contentUrl, setContentUrl] = useState("");
+  const [contentBlob, setContentBlob] = useState<Blob>();
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [buying, setBuying] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
   const readRef = useRef("");
 
   const chapterQuery = useReadContract({
@@ -98,13 +106,20 @@ export function ChapterPage() {
     },
   });
   const manifest = manifestQuery.data;
+  const publisher = chapter ? profileFor(chapter.publisher) : undefined;
+
+  function show(blob: Blob) {
+    setContentBlob(blob);
+    setContentUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(blob);
+    });
+  }
 
   async function showFree(content: string, expectedHash: Hex) {
     const bytes = await fetchBytes(content);
-    const hash = sha256(bytes);
-    if (hash !== expectedHash) throw new Error("content hash mismatch");
-    const blob = new Blob([bytes as BlobPart], { type: contentMime(bytes) });
-    setContentUrl(URL.createObjectURL(blob));
+    if (sha256(bytes) !== expectedHash) throw new Error("content hash mismatch");
+    show(new Blob([bytes as BlobPart], { type: contentMime(bytes) }));
   }
 
   async function readPaid() {
@@ -143,7 +158,7 @@ export function ChapterPage() {
       const plaintext = decryptContent({ ciphertext, key, ad });
       if (sha256(plaintext) !== manifest.plaintextHash) throw new Error("plaintext hash mismatch");
       const blob = new Blob([plaintext as BlobPart], { type: contentMime(plaintext) });
-      setContentUrl(URL.createObjectURL(blob));
+      show(blob);
       setStatus("");
       saveLibraryItem({
         chapterId: chapterId!,
@@ -159,6 +174,16 @@ export function ChapterPage() {
   }
 
   useEffect(() => {
+    if (!chapterId) return;
+    void getDownload(chapterId).then((record) => {
+      if (record) {
+        show(record.blob);
+        setDownloaded(true);
+      }
+    });
+  }, [chapterId]);
+
+  useEffect(() => {
     if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl) {
       showFree(manifest.content, manifest.contentHash as Hex).catch((cause: unknown) => {
         setError(cause instanceof Error ? cause.message : "Could not load chapter");
@@ -167,18 +192,14 @@ export function ChapterPage() {
   }, [manifest, chapter, contentUrl]);
 
   useEffect(() => {
-    if (purchase?.released && manifest) {
-      readPaid().catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "Could not read chapter");
-      });
+    if (purchase?.released && manifest && !contentUrl) {
+      void readPaid();
     }
-  }, [purchase?.released, purchase?.wrappedKey, manifest]);
+  }, [purchase?.released, purchase?.wrappedKey, manifest, contentUrl]);
 
   useEffect(() => {
     if (!purchase?.exists || purchase.released || purchase.refunded) return;
-    const timer = window.setInterval(() => {
-      void purchaseQuery.refetch();
-    }, 3000);
+    const timer = window.setInterval(() => void purchaseQuery.refetch(), 3000);
     return () => window.clearInterval(timer);
   }, [purchase?.exists, purchase?.released, purchase?.refunded, purchaseQuery.refetch]);
 
@@ -213,6 +234,7 @@ export function ChapterPage() {
       });
       setStatus("Waiting for confirmation…");
       await publicClient.waitForTransactionReceipt({ hash });
+      setShowCheckout(false);
       setStatus("Waiting for an agent to release the key…");
       await purchaseQuery.refetch();
     } catch (cause) {
@@ -223,51 +245,165 @@ export function ChapterPage() {
     }
   }
 
+  async function download() {
+    if (!contentBlob || !chapterId || !manifest || !chapter) return;
+    await saveDownload({
+      chapterId,
+      title: manifest.title,
+      publisher: chapter.publisher,
+      content: manifest.content,
+      blob: contentBlob,
+      savedAt: Date.now(),
+    });
+    setDownloaded(true);
+  }
+
   if (!chapterId) return <p className="error">Invalid chapter link.</p>;
   if (!hasMarket) {
     return (
-      <section className="chapter">
+      <section className="screen">
         <p className="eyebrow">Configuration</p>
-        <h1>Market address missing</h1>
+        <h1 className="screen-title">Market address missing</h1>
         <p>Set <code>VITE_MOTTO_MARKET_ADDRESS</code> before opening chapters.</p>
       </section>
     );
   }
 
+  const paid = manifest?.type === "motto.chapter.paid";
+  const pending = Boolean(paid && purchase?.exists && !purchase.released && !purchase.refunded);
+  const released = Boolean(paid && purchase?.released);
+  const owned = released || Boolean(contentUrl);
+
   return (
-    <section className="chapter">
-      <Link to="/" className="back">← Open another link</Link>
-      {chapterQuery.isLoading ? <p>Reading Sei…</p> : null}
-      {chapterQuery.error ? <p className="error">{chapterQuery.error.message}</p> : null}
-      {chapter && !chapter.exists ? <p className="error">Chapter not found on this network.</p> : null}
-      {manifest ? (
+    <section className="screen chapter-screen">
+      <div className="topbar">
+        <Link to={chapter ? `/publisher/${chapter.publisher}` : "/"} className="icon-btn" aria-label="Back">
+          <Icon name="back" />
+        </Link>
+        <div className="topfill" />
+        <button
+          className="icon-btn"
+          aria-label="Copy chapter link"
+          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}/chapter/${chapterId}`)}
+        >
+          <Icon name="share" />
+        </button>
+      </div>
+
+      {chapterQuery.isLoading || manifestQuery.isLoading ? <p className="muted small">Reading Sei and the manifest…</p> : null}
+      {chapterQuery.error ? <div className="notice danger"><Icon name="warning" /><span>{chapterQuery.error.message}</span></div> : null}
+      {manifestQuery.error ? <div className="notice danger"><Icon name="warning" /><span>{manifestQuery.error.message}</span></div> : null}
+      {chapter && !chapter.exists ? <div className="notice danger"><Icon name="warning" /><span>Chapter not found on this network.</span></div> : null}
+
+      {manifest && chapter ? (
         <>
-          <p className="eyebrow">{manifest.publisher}</p>
-          <h1>{manifest.title}</h1>
-          <p className="price">
-            {manifest.type === "motto.chapter.free" ? "Free" : `${formatEther(chapter!.price)} SEI`}
-          </p>
-          {error ? <p className="error">{error}</p> : null}
+          <div className="title-head">
+            <Cover title={manifest.title} seed={chapterId} />
+            <div>
+              <p className="eyebrow">{publisher?.name ?? chapter.publisher}</p>
+              <h1>{manifest.title}</h1>
+              <p className="byline">Chapter {Number(chapter.chapterIndex)} · {paid ? "Paid chapter" : "Free chapter"}</p>
+              <div className="title-meta">
+                {paid ? <span className="chip">{formatEther(chapter.price)} SEI</span> : <span className="chip mint">Free</span>}
+                {owned ? <span className="chip mint">Owned</span> : null}
+                {pending ? <span className="chip apricot">Preparing</span> : null}
+              </div>
+              <p className="title-desc">
+                {paid
+                  ? "Published directly by the publisher. A network agent releases the chapter key after purchase."
+                  : "Free to read. No wallet, purchase, or agent is required."}
+              </p>
+            </div>
+          </div>
+
+          {error ? <div className="notice danger"><Icon name="warning" /><span>{error}</span></div> : null}
           {status ? <p className="status">{status}</p> : null}
+
           {contentUrl ? (
-            <div className="content">
-              <img src={contentUrl} alt={manifest.title} />
-            </div>
-          ) : manifest.type === "motto.chapter.paid" ? (
-            <div className="buy-panel">
-              <p>Buying gives your wallet an entitlement. An agent releases the chapter key after payment.</p>
-              <button disabled={buying || purchase?.released} onClick={buy}>
-                {purchase?.released ? "Purchased" : buying ? "Purchasing…" : "Buy chapter"}
-              </button>
-              {buying || purchase?.released ? <small>Key release can take a few moments.</small> : null}
-            </div>
+            <>
+              <div className="reader-panel">
+                <img src={contentUrl} alt={manifest.title} />
+              </div>
+              <div className="reader-actions">
+                <button className="btn secondary" onClick={() => void download()} disabled={downloaded}>
+                  <Icon name="download" />
+                  {downloaded ? "Downloaded" : "Download for offline"}
+                </button>
+                <Link className="btn primary" to={`/publisher/${chapter.publisher}`}>More from publisher</Link>
+              </div>
+            </>
+          ) : paid ? (
+            pending ? (
+              <div className="delivery-card">
+                <div className="section-title"><h2>Preparing your chapter</h2></div>
+                <p className="muted small">Payment confirmed. An authorized agent is releasing the chapter key.</p>
+                <div className="steps">
+                  <div className="step done"><span className="dot">✓</span><div><strong>Payment confirmed</strong><span>Escrowed on Sei</span></div></div>
+                  <div className="step current"><span className="dot">2</span><div><strong>Agent release</strong><span>Waiting for a key grant</span></div></div>
+                  <div className="step"><span className="dot">3</span><div><strong>Ready to read</strong><span>Decrypts automatically</span></div></div>
+                </div>
+                <p className="fine">You can leave this screen. The chapter will appear in your library when ready.</p>
+              </div>
+            ) : (
+              <>
+                <button className="btn primary" onClick={() => setShowCheckout(true)}>
+                  Buy chapter — {formatEther(chapter.price)} SEI
+                </button>
+                <div className="notice neutral">
+                  <Icon name="shield" />
+                  <span>One wallet signature. Funds are escrowed until an agent releases the key.</span>
+                </div>
+              </>
+            )
           ) : (
-            <p>Loading free chapter…</p>
+            <p className="muted small">Loading chapter…</p>
           )}
-          <p className="fine">
-            This PWA is not private. For Tor-only access, use the native desktop client.
-          </p>
+
+          <div className="detail-list">
+            <div className="detail-row"><span>Publisher</span><strong>{publisher?.name ?? chapter.publisher}</strong></div>
+            <div className="detail-row"><span>Delivery</span><strong>{paid ? "Network agent" : "Direct from Arweave"}</strong></div>
+            <div className="detail-row"><span>Content hash</span><strong>{chapter.contentHash.slice(0, 10)}…</strong></div>
+            <div className="detail-row"><span>Manifest</span><strong>{chapter.manifestTxId.slice(0, 10)}…</strong></div>
+          </div>
         </>
+      ) : null}
+
+      {showCheckout && manifest && chapter && paid ? (
+        <div className="sheet-layer" role="dialog" aria-modal="true">
+          <div className="sheet">
+            <div className="sheet-handle" />
+            <div className="sheet-head">
+              <h2>Checkout</h2>
+              <button className="icon-btn" onClick={() => setShowCheckout(false)} aria-label="Close"><Icon name="close" /></button>
+            </div>
+            <div className="checkout-card">
+              <div className="checkout-item">
+                <Cover title={manifest.title} seed={chapterId} />
+                <div><h3>{manifest.title}</h3><p>{publisher?.name} · Chapter {Number(chapter.chapterIndex)}</p></div>
+              </div>
+              <div className="checkout-line"><span>Chapter</span><strong>{formatEther(chapter.price)} SEI</strong></div>
+              <div className="checkout-line"><span>Network gas</span><strong>Paid to Sei</strong></div>
+              <div className="checkout-line total"><span>Total</span><strong>{formatEther(chapter.price)} SEI</strong></div>
+            </div>
+            {address ? (
+              <div className="wallet-line">
+                <span className="store-mark ink"><Icon name="wallet" /></span>
+                <div className="grow"><strong>{address.slice(0, 6)}…{address.slice(-4)}</strong><small>External wallet · Sei</small></div>
+                <span className="chip mint">Connected</span>
+              </div>
+            ) : (
+              <div className="checkout-wallet"><WalletButton /></div>
+            )}
+            <div className="review-note">
+              <Icon name="shield" />
+              <span>Motto never holds your funds or keys. The publisher does not need to be online.</span>
+            </div>
+            <button className="btn primary" disabled={buying || !address} onClick={() => void buy()}>
+              {buying ? "Waiting for wallet…" : `Pay ${formatEther(chapter.price)} SEI`}
+            </button>
+            <button className="text-btn sheet-cancel" onClick={() => setShowCheckout(false)}>Cancel</button>
+          </div>
+        </div>
       ) : null}
     </section>
   );

@@ -1,0 +1,114 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAccount, usePublicClient } from "wagmi";
+import { mottoMarketAbi } from "@motto/protocol";
+import { Icon } from "../components/Icon.js";
+import { WalletButton } from "../components/WalletButton.js";
+import { fetchCatalog } from "../catalog.js";
+import { hasMarket, marketAddress, sei } from "../config.js";
+import { saveLibraryItem } from "../library.js";
+import { loadFollows, unfollowPublisher, type PublisherProfile } from "../publishers.js";
+
+export function ProfilePage() {
+  const { address } = useAccount();
+  const publicClient = usePublicClient({ chainId: sei.id });
+  const [follows, setFollows] = useState<PublisherProfile[]>([]);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreStatus, setRestoreStatus] = useState("");
+
+  useEffect(() => {
+    setFollows(loadFollows());
+  }, []);
+
+  async function restore() {
+    if (!address || !publicClient || !marketAddress || !hasMarket) {
+      setRestoreStatus("Connect a wallet first.");
+      return;
+    }
+    setRestoring(true);
+    setRestoreStatus("Checking your purchases on Sei…");
+    let found = 0;
+    try {
+      for (const publisher of follows) {
+        const chapters = await fetchCatalog(publicClient, publisher.address);
+        for (const chapter of chapters) {
+          const purchase = (await publicClient.readContract({
+            address: marketAddress,
+            abi: mottoMarketAbi,
+            functionName: "getPurchase",
+            args: [chapter.id, address],
+          })) as { released: boolean };
+          if (purchase.released) {
+            saveLibraryItem({
+              chapterId: chapter.id,
+              title: chapter.title,
+              publisher: chapter.publisher,
+              content: chapter.manifest.content,
+              savedAt: Date.now(),
+            });
+            found += 1;
+          }
+        }
+      }
+      setRestoreStatus(found > 0 ? `Restored ${found} chapter${found === 1 ? "" : "s"}.` : "No released purchases found for this wallet.");
+    } catch (cause) {
+      setRestoreStatus(cause instanceof Error ? cause.message : "Could not restore purchases.");
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  return (
+    <section className="screen">
+      <div className="topbar">
+        <h1 className="screen-title">Profile</h1>
+        <div className="topfill" />
+      </div>
+      <div className="profile-head">
+        <div className="avatar">{address ? address.slice(2, 3).toUpperCase() : "R"}</div>
+        <div>
+          <h2>{address ? `${address.slice(0, 6)}…${address.slice(-4)}` : "Reader"}</h2>
+          <p>{address ? "External wallet · Sei" : "Browsing without a wallet"}</p>
+        </div>
+      </div>
+
+      <div className="settings-label">Wallet</div>
+      {address ? (
+        <div className="store-mini">
+          <span className="store-mark ink"><Icon name="wallet" /></span>
+          <div className="grow"><strong>{address.slice(0, 8)}…{address.slice(-4)}</strong><small>External wallet · Sei</small></div>
+          <span className="chip mint">Connected</span>
+        </div>
+      ) : (
+        <div className="profile-wallet">
+          <p className="muted small">Connect only when you want to buy or restore purchases.</p>
+          <WalletButton />
+        </div>
+      )}
+
+      <div className="settings-label">Publishers</div>
+      {follows.map((publisher) => (
+        <div className="store-mini" key={publisher.address}>
+          <span className={`store-mark ${publisher.accent}`}>{publisher.name.slice(0, 1).toUpperCase()}</span>
+          <div className="grow"><strong>{publisher.name}</strong><small>{publisher.bio}</small></div>
+          <Link className="text-btn" to={`/publisher/${publisher.address}`}>Open</Link>
+          <button className="text-btn" onClick={() => setFollows(unfollowPublisher(publisher.address))}>Unfollow</button>
+        </div>
+      ))}
+      <Link className="profile-row" to="/welcome"><Icon name="plus" /><span>Add another publisher</span><small>Link or address</small></Link>
+
+      <div className="settings-label">Reading</div>
+      <Link className="profile-row" to="/library"><Icon name="book" /><span>Library</span><small>{follows.length} publishers</small></Link>
+      <Link className="profile-row" to="/downloads"><Icon name="download" /><span>Downloads</span><small>Offline chapters</small></Link>
+      <button className="profile-row" disabled={restoring} onClick={() => void restore()}>
+        <Icon name="shield" /><span>{restoring ? "Restoring…" : "Restore purchases"}</span><small>Wallet-based</small>
+      </button>
+      {restoreStatus ? <p className="fine">{restoreStatus}</p> : null}
+      <div className="notice neutral">
+        <Icon name="shield" />
+        <span><b>Motto never asks for your seed phrase.</b> Connect the wallet you used to buy.</span>
+      </div>
+      <p className="fine">The Reader PWA uses ordinary HTTPS. It is not a privacy client.</p>
+    </section>
+  );
+}

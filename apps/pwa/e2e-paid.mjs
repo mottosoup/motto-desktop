@@ -179,6 +179,8 @@ try {
 
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  page.on("pageerror", (error) => console.error("PAGEERROR", error.message));
+  page.on("console", (message) => { if (message.type() === "error") console.error("CONSOLE", message.text()); });
   await page.addInitScript(
     ({ rpcUrl, buyerAddress }) => {
       let accounts = [buyerAddress];
@@ -206,10 +208,16 @@ try {
     },
     { rpcUrl: rpc, buyerAddress: buyer.address },
   );
-  await page.goto(`http://localhost:${pwaPort}/chapter/${manifest.chapterId}`, { waitUntil: "networkidle" });
+  await page.goto(`http://localhost:${pwaPort}/chapter/${manifest.chapterId}`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "The Paid Chapter" }).waitFor({ timeout: 15_000 });
-  await page.getByRole("button", { name: /Connect Injected/ }).click();
+  await page.getByRole("button", { name: /^Connect$/ }).click();
+  await page.waitForFunction(() => Boolean(document.querySelector(".wallet-chip")?.textContent?.includes("…")));
   await page.getByRole("button", { name: /Buy chapter/ }).click();
+  await page.waitForFunction(() => {
+    const button = [...document.querySelectorAll("button")].find((entry) => entry.textContent?.startsWith("Pay "));
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  await page.getByRole("button", { name: /Pay .* SEI/ }).click();
 
   const buyerHpke = await (async () => {
     const deadline = Date.now() + 20_000;
@@ -223,6 +231,8 @@ try {
       if (record.exists) return record.buyerHpkePublicKey;
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
+    console.error("BODY", (await page.locator("body").innerText()).slice(0, 2000));
+    await page.screenshot({ path: "/tmp/motto-paid-failure.png", fullPage: true });
     throw new Error("purchase was not created");
   })();
 
@@ -255,7 +265,7 @@ try {
   });
   await pub.waitForTransactionReceipt({ hash: release });
 
-  const image = page.locator(".content img");
+  const image = page.locator(".reader-panel img");
   await image.waitFor({ timeout: 20_000 });
   const source = await image.getAttribute("src");
   if (!source?.startsWith("blob:")) throw new Error("paid image did not render");

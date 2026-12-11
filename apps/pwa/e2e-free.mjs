@@ -142,9 +142,9 @@ try {
 
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  await page.goto(`http://localhost:${pwaPort}/chapter/${manifest.chapterId}`, { waitUntil: "networkidle" });
+  await page.goto(`http://localhost:${pwaPort}/chapter/${manifest.chapterId}`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "The Free Chapter" }).waitFor({ timeout: 15_000 });
-  const image = page.locator(".content img");
+  const image = page.locator(".reader-panel img");
   await image.waitFor({ timeout: 15_000 });
   const source = await image.getAttribute("src");
   if (!source?.startsWith("blob:")) throw new Error("free image did not render");

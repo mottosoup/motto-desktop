@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useAccount, useConnect, useDisconnect } from "wagmi";
+import { Icon } from "./Icon.js";
 
 function short(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+  return `${address.slice(0, 5)}…${address.slice(-4)}`;
 }
 
 export function WalletButton() {
@@ -33,37 +34,31 @@ export function WalletButton() {
 
   if (isConnected && address) {
     return (
-      <div className="wallet-connected">
-        <span>{short(address)}</span>
-        <button className="quiet" onClick={() => disconnect()}>
-          Disconnect
-        </button>
-      </div>
+      <button className="wallet-chip" onClick={() => disconnect()} title="Disconnect wallet">
+        <span className="wallet-dot" />
+        {short(address)}
+      </button>
     );
   }
 
   const available = connectors.filter((connector) => connector.id !== "injected" || hasInjected);
   const message = error?.message.includes("Provider not found")
-    ? "No browser wallet found. Open this page inside your wallet app to connect."
+    ? "Open in your wallet app to connect."
     : error?.message;
 
   if (available.length === 0) {
-    return (
-      <div className="wallet-empty">
-        <span>No browser wallet detected.</span>
-        <small>Open this page in your wallet app to pay. The free demo works without one.</small>
-      </div>
-    );
+    return <span className="wallet-hint">No wallet</span>;
   }
 
   return (
     <div className="wallet-connect">
       {available.map((connector) => (
-        <button key={connector.uid} disabled={isPending} onClick={() => connect({ connector })}>
-          {isPending ? "Connecting…" : `Connect ${connector.name}`}
+        <button key={connector.uid} className="wallet-chip" disabled={isPending} onClick={() => connect({ connector })}>
+          <Icon name="wallet" />
+          {isPending ? "Connecting…" : "Connect"}
         </button>
       ))}
-      {message ? <small className="error">{message}</small> : null}
+      {message ? <small className="wallet-error">{message}</small> : null}
     </div>
   );
 }

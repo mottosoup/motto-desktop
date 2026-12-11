@@ -6,6 +6,7 @@ import { BrowserRouter } from "react-router-dom";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App.js";
 import { config } from "./config.js";
+import "./atlas.css";
 import "./styles.css";
 
 registerSW({ immediate: true });

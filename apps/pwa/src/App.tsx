@@ -1,31 +1,38 @@
-import { Link, NavLink, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
+import { BottomNav } from "./components/BottomNav.js";
+import { Icon } from "./components/Icon.js";
 import { WalletButton } from "./components/WalletButton.js";
 import { ChapterPage } from "./pages/Chapter.js";
+import { DownloadsPage } from "./pages/Downloads.js";
 import { Home } from "./pages/Home.js";
-import { Library } from "./pages/Library.js";
+import { LibraryPage } from "./pages/Library.js";
+import { ProfilePage } from "./pages/Profile.js";
+import { PublisherPage } from "./pages/Publisher.js";
+import { Welcome } from "./pages/Welcome.js";
 
 export function App() {
   return (
-    <div className="app">
-      <header className="topbar">
-        <Link to="/" className="brand">Motto</Link>
-        <nav>
-          <NavLink to="/library">Library</NavLink>
-        </nav>
-        <WalletButton />
-      </header>
-      <main>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/chapter/:chapterId" element={<ChapterPage />} />
-          <Route path="/library" element={<Library />} />
-          <Route path="*" element={<p className="error">Not found.</p>} />
-        </Routes>
+    <div className="reader-shell">
+      <main className="app">
+        <header className="topbar app-topbar">
+          <Link to="/" className="brand"><Icon name="book" />motto</Link>
+          <div className="topfill" />
+          <WalletButton />
+        </header>
+        <div className="app-view">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/welcome" element={<Welcome />} />
+            <Route path="/publisher/:address" element={<PublisherPage />} />
+            <Route path="/chapter/:chapterId" element={<ChapterPage />} />
+            <Route path="/library" element={<LibraryPage />} />
+            <Route path="/downloads" element={<DownloadsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="*" element={<section className="screen"><div className="empty-state"><h2>Not found.</h2><Link className="btn secondary" to="/">Back home</Link></div></section>} />
+          </Routes>
+        </div>
+        <BottomNav />
       </main>
-      <footer>
-        <span>Non-custodial. No discovery. No platform moderation.</span>
-        <span>External wallets only.</span>
-      </footer>
     </div>
   );
 }
