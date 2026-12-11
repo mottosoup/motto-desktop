@@ -42,6 +42,18 @@ struct AgentStatus {
 }
 
 #[tauri::command]
+fn wc_test_event(kind: String, value: String) -> Result<(), String> {
+    use std::io::Write;
+    let line = serde_json::json!({ "kind": kind, "value": value }).to_string();
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("/tmp/motto-wc-e2e.jsonl")
+        .map_err(|error| error.to_string())?;
+    writeln!(file, "{line}").map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 async fn tor_status(proxy: String) -> Result<motto_core::TorStatus, String> {
     let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
     tor.status().await.map_err(|error| error.to_string())
@@ -272,6 +284,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            wc_test_event,
             tor_status,
             chain_status,
             arweave_get,

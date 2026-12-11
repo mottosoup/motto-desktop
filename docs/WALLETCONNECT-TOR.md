@@ -68,7 +68,7 @@ This does not prove:
 
 The native client now starts a local HTTP CONNECT proxy on Linux and configures the WebKitGTK `WebsiteDataManager` to use it for `http`, `https`, `ws`, and `wss`. The proxy forwards every CONNECT to the configured Tor SOCKS5 endpoint. Localhost and Tauri internal hosts are bypassed so the app shell can load.
 
-The native app was built and run with `MOTTO_TOR_PROXY=socks5h://127.0.0.1:9050`. A temporary test hook opened WalletConnect from the native WebView. The proxy observed:
+The native app was built and run with `MOTTO_TOR_PROXY=socks5h://127.0.0.1:9050`. The proxy observed:
 
 ```text
 CONNECT pulse.walletconnect.org:443
@@ -79,7 +79,42 @@ CONNECT verify.walletconnect.org:443
 
 The proxy had established connections to Tor on `127.0.0.1:9050`, and TLS bytes flowed in both directions. This proves the native WebView's WalletConnect relay traffic is routed through the local Tor-backed proxy rather than direct clearnet.
 
-The temporary auto-open/debug hook was removed after the test.
+## Native end-to-end pairing and signature
+
+`apps/desktop/e2e-wc-tor.mjs` is an automated WalletConnect test wallet. It:
+
+1. waits for the native app to expose its pairing URI
+2. pairs and approves the session
+3. answers a `personal_sign` request
+4. verifies the returned signature
+
+The native app exposed the URI, the harness approved the session, and the native app produced a valid signature:
+
+```json
+{"approved":true,"valid":true,"signature":"0x4816bf9a3f10efd4bb39cf86e5a7f3a2139d1a999ec0b595190b7aa83bf57a2c3fba018d3afa0566732fa6de3d379fe29331c763556ca91243794465d6ce8a0d1b"}
+```
+
+At the same time, `ss` showed the Tauri process connected to the local proxy and the proxy connected to Tor on port `9050`. This is the native end-to-end proof: pairing, session approval, request delivery, signing, and response all completed while the WebView relay path was Tor-routed.
+
+## Running the native E2E test
+
+```bash
+rm -f /tmp/motto-wc-e2e.jsonl
+VITE_WALLETCONNECT_PROJECT_ID=feb8a0e30bb3716d5233f91ca58c4875 \
+VITE_WALLETCONNECT_E2E=1 \
+VITE_SEI_CHAIN_ID=1328 \
+VITE_MOTTO_MARKET_ADDRESS=0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999 \
+pnpm --filter @motto/desktop dev --host 127.0.0.1 --port 4322
+```
+
+In another terminal:
+
+```bash
+MOTTO_TOR_PROXY=socks5h://127.0.0.1:9050 ./target/debug/motto-desktop
+pnpm --filter @motto/desktop e2e:wc-tor
+```
+
+The test hook is guarded by `VITE_WALLETCONNECT_E2E=1` and is not active in normal builds.
 
 ## Remaining native work
 

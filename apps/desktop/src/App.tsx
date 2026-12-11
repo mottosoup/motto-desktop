@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { WalletButton } from "./WalletButton.js";
 import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
+import { WalletE2E } from "./WalletE2E.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
 import { loadLibrary } from "./library.js";
 import type { Hex } from "viem";
@@ -183,6 +184,7 @@ export function App() {
 
   return (
     <div className="app">
+      {import.meta.env.VITE_WALLETCONNECT_E2E === "1" ? <WalletE2E /> : null}
       <header>
         <div>
           <p className="eyebrow">Motto Desktop</p>
