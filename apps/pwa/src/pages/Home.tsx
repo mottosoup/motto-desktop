@@ -38,7 +38,8 @@ export function Home() {
   if (!publisher || follows.length === 0) return <Welcome />;
 
   return (
-    <section className="screen">
+    <section className="screen home">
+      <div className="home-main">
       <div className="store-rail" aria-label="Followed publishers">
         {follows.map((entry) => (
           <button
@@ -116,6 +117,27 @@ export function Home() {
       {demoPublisher && publisher.address === demoPublisher.address ? (
         <p className="fine">Hosted demo on Sei testnet. No mainnet, no real-money use.</p>
       ) : null}
+      </div>
+      <aside className="home-rail">
+        <div className="publisher-mini">
+          <div className={`store-mark ${publisher.accent}`}>{publisher.name.slice(0, 1).toUpperCase()}</div>
+          <div className="grow">
+            <p className="eyebrow">Publisher</p>
+            <strong>{publisher.name}</strong>
+            <p className="home-rail-bio">{publisher.bio}</p>
+            <Link className="text-btn" to={`/publisher/${publisher.address}`}>Open publisher page</Link>
+          </div>
+        </div>
+        <div className="detail-list">
+          <div className="detail-row"><span>Chapters</span><strong>{chapters.length}</strong></div>
+          <div className="detail-row"><span>Network</span><strong>Sei testnet</strong></div>
+          <div className="detail-row"><span>Discovery</span><strong>None</strong></div>
+        </div>
+        <div className="notice neutral">
+          <Icon name="info" />
+          <span>Follows are local. The publisher shares links directly; there is no global feed.</span>
+        </div>
+      </aside>
     </section>
   );
 }

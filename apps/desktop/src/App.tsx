@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WalletButton } from "./WalletButton.js";
+import { AtlasIcon } from "./AtlasIcon.js";
 import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
 import { WalletE2E } from "./WalletE2E.js";
@@ -8,7 +9,7 @@ import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js"
 import { loadLibrary } from "./library.js";
 import type { Hex } from "viem";
 
-type Tab = "reader" | "publisher" | "agent" | "library";
+type Tab = "reader" | "publisher" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
 type ChainStatus = { chain_id: string; block_number: string };
 type UpdateAsset = { url: string; sha256: string; size: number };
@@ -182,200 +183,188 @@ export function App() {
     }
   }
 
+  const titles: Record<Tab, { title: string; copy: string }> = {
+    reader: { title: "Reader", copy: "Open a publisher link or chapter ID. All Sei and Arweave reads use Tor." },
+    publisher: { title: "Publisher", copy: "Publish directly. No store, tenant, or approval queue." },
+    agent: { title: "Public agent", copy: "Accept chapters from publishers and release keys when they sell." },
+    library: { title: "Library", copy: "Entitlements live on Sei. This list is stored on this device." },
+    settings: { title: "Settings", copy: "Tor, updates, Arweave diagnostics, and network configuration." },
+  };
+  const current = titles[tab];
+
   return (
-    <div className="app">
-      {import.meta.env.VITE_WALLETCONNECT_E2E === "1" ? <WalletE2E /> : null}
-      <header>
-        <div>
-          <p className="eyebrow">Motto Desktop</p>
-          <h1>Native reader, publisher, and agent.</h1>
-        </div>
-        <div className="header-side">
-          <div className="connection">
-            <span className={tor?.IsTor ? "dot good" : "dot"} />
-            {tor?.IsTor ? `Tor: ${tor.IP}` : "Tor not verified"}
-          </div>
-          <WalletButton />
-        </div>
-      </header>
-
-      <nav className="tabs">
-        {(["reader", "publisher", "agent", "library"] as const).map((item) => (
-          <button key={item} className={tab === item ? "tab active" : "tab"} onClick={() => setTab(item)}>
-            {item}
-          </button>
-        ))}
-      </nav>
-
-      <section className="panel">
-        <h2>Updates</h2>
-        <p>
-          Update checks and downloads go through Tor. The manifest must be signed by the offline Motto
-          release key, and the asset hash is verified before the file is saved. Nothing installs silently.
-        </p>
-        <div className="actions">
-          <button onClick={checkUpdate}>Check signed release</button>
-          {updateInfo?.asset ? (
-            <button onClick={downloadUpdate}>Download verified asset</button>
-          ) : null}
-          <a className="text-link" href={updateInfo?.release_url ?? "https://github.com/mottosoup/motto-desktop/releases"}>
-            Manual release page
-          </a>
-        </div>
-        {updateStatus ? <p className="status">{updateStatus}</p> : null}
-        {updateError ? <p className="error">{updateError}</p> : null}
-        {updateInfo?.available ? (
-          <div className="update-card">
-            <strong>{updateInfo.version}</strong>
-            <span>{updateInfo.notes}</span>
-            {updateInfo.asset ? <span>{Math.round(updateInfo.asset.size / 1024 / 1024)} MB</span> : null}
-            {downloaded ? <code>{downloaded}</code> : null}
-          </div>
-        ) : null}
-      </section>
-
-      <section className="settings">
-        <h2>Tor-only connection</h2>
-        <p>
-          All Motto Sei and Arweave traffic uses the proxy below. There is no direct fallback. External
-          wallets make their own connections outside Motto’s control.
-        </p>
-        <label>
-          SOCKS5 proxy
-          <input value={settings.proxy} onChange={(event) => update("proxy", event.target.value)} />
-        </label>
-        <label>
-          Sei RPC
-          <input value={settings.rpcUrl} onChange={(event) => update("rpcUrl", event.target.value)} />
-        </label>
-        <label>
-          Arweave gateway
-          <input value={settings.gateway} onChange={(event) => update("gateway", event.target.value)} />
-        </label>
-        <label>
-          MottoMarket
-          <input value={settings.contract} onChange={(event) => update("contract", event.target.value)} />
-        </label>
-        <div className="actions">
-          <button onClick={checkTor}>Check Tor</button>
-          <button onClick={checkChain}>Check Sei</button>
-        </div>
-        {status ? <p className="status">{status}</p> : null}
-        {error ? <p className="error">{error}</p> : null}
-        {chain ? <p className="fine">Chain {chain.chain_id} · block {chain.block_number}</p> : null}
-      </section>
-
-      {tab === "reader" ? (
-        openChapter ? (
-          <NativeChapter chapterId={openChapter} onBack={() => setOpenChapter(null)} />
-        ) : (
-          <section className="panel">
-            <h2>Reader</h2>
-            <p>Open a publisher link or chapter ID. Contract reads and Arweave fetches use the Tor settings above.</p>
-            <label>
-              Chapter ID
-              <input
-                value={chapterInput}
-                onChange={(event) => setChapterInput(event.target.value)}
-                placeholder="motto://chapter/0x… or 0x…"
-              />
-            </label>
-            <button
-              disabled={!/0x[0-9a-fA-F]{64}/.test(chapterInput)}
-              onClick={() => {
-                const match = chapterInput.match(/0x[0-9a-fA-F]{64}/);
-                if (match) setOpenChapter(match[0] as Hex);
-              }}
-            >
-              Open chapter
+    <div className="native-shell">
+      <aside className="native-rail">
+        <div className="native-brand"><AtlasIcon name="book" /><span>motto</span></div>
+        <p className="native-kicker">Native</p>
+        <nav className="native-nav" aria-label="Main navigation">
+          {([
+            ["reader", "Reader", "home"],
+            ["publisher", "Publisher", "book"],
+            ["agent", "Agent", "agent"],
+            ["library", "Library", "wallet"],
+            ["settings", "Settings", "settings"],
+          ] as const).map(([id, label, icon]) => (
+            <button key={id} className={`native-nav-item ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+              <AtlasIcon name={icon} />
+              <span>{label}</span>
             </button>
-            <p className="fine">Paid chapters require a connected external wallet and an agent key release.</p>
-          </section>
-        )
-      ) : null}
-
-      {tab === "publisher" ? <Publisher /> : null}
-
-      {tab === "library" ? (
-        <section className="panel">
-          <h2>Library</h2>
-          <p>Entitlements live on Sei. This list is stored only on this device.</p>
-          {library.length === 0 ? <p className="fine">No chapters yet.</p> : null}
-          {library.map((item) => (
-            <div className="application" key={item.chapterId}>
-              <div>
-                <strong>{item.title}</strong>
-                <p className="fine">{item.publisher}</p>
-              </div>
-              <button
-                onClick={() => {
-                  setOpenChapter(item.chapterId as Hex);
-                  setTab("reader");
-                }}
-              >
-                Open
-              </button>
-            </div>
           ))}
-          <button onClick={() => setLibrary(loadLibrary())}>Refresh library</button>
-        </section>
-      ) : null}
+        </nav>
+        <div className="native-rail-spacer" />
+        <div className={`native-tor ${tor?.IsTor ? "good" : ""}`}>
+          <span className="dot" />
+          <span>{tor?.IsTor ? "Tor verified" : "Tor not verified"}</span>
+        </div>
+        <div className="native-wallet"><WalletButton /></div>
+        <p className="native-foot">Sei + Arweave through Tor. External wallet only.</p>
+      </aside>
 
-      {tab === "agent" ? (
-        <section className="panel">
-          <h2>Public agent</h2>
-          <p>Accept offers from publishers, release chapter keys, and earn 5% on fulfilled sales.</p>
-          <div className="update-card">
-            <strong>
-              {agentStatus?.configured ? `Descriptor found · ${agentStatus.address ?? "unknown"}` : "No local agent descriptor"}
-            </strong>
-            <span>
-              {agentProcess?.running
-                ? "Agent process is running."
-                : agentStatus?.configured
-                  ? "The native app can see the agent identity."
-                  : "Create an agent descriptor with the agent service, then refresh."}
-            </span>
-            <button onClick={refreshAgentStatus}>Refresh agent status</button>
+      <main className="native-main">
+        <header className="native-head">
+          <div>
+            <p className="native-kicker">Motto Desktop</p>
+            <h1>{current.title}</h1>
+            <p>{current.copy}</p>
           </div>
-          <label>
-            Agent binary
-            <input value={agentBinary} onChange={(event) => setAgentBinary(event.target.value)} placeholder="bundled or /path/to/motto-agent" />
-          </label>
-          <label>
-            Agent private key
-            <input type="password" value={agentKey} onChange={(event) => setAgentKey(event.target.value)} />
-          </label>
-          <label>
-            Descriptor transaction
-            <input value={agentDescriptorTx} onChange={(event) => setAgentDescriptorTx(event.target.value)} placeholder="43-character Arweave id" />
-          </label>
-          <label>
-            Arweave JWK path
-            <input value={agentJwkFile} onChange={(event) => setAgentJwkFile(event.target.value)} placeholder="~/.motto/agent-arweave.json" />
-          </label>
-          <div className="actions">
-            <button disabled={agentProcess?.running} onClick={startAgent}>Start agent</button>
-            <button disabled={!agentProcess?.running} onClick={stopAgent}>Stop agent</button>
+          <div className="native-head-status">
+            {chain ? <span className="native-chip">Chain {chain.chain_id}</span> : null}
+            {tor?.IsTor ? <span className="native-chip good">Tor {tor.IP}</span> : <span className="native-chip">Tor not verified</span>}
           </div>
-          <p className="fine">
-            The agent service is a separate binary. It watches Sei, applies to offers, releases wrapped keys,
-            and handles rewraps through the configured Tor proxy.
-          </p>
-        </section>
-      ) : null}
+        </header>
 
-      <section className="panel">
-        <h2>Arweave diagnostic</h2>
-        <label>
-          Transaction ID
-          <input value={txId} onChange={(event) => setTxId(event.target.value)} placeholder="43-character id" />
-        </label>
-        <button disabled={!txId} onClick={fetchArweave}>Fetch through Tor</button>
-        {result ? <pre>{result}</pre> : null}
-      </section>
+        <div className="native-content">
+          {tab === "reader" ? (
+            openChapter ? (
+              <div className="native-reader-chapter"><NativeChapter chapterId={openChapter} onBack={() => setOpenChapter(null)} /></div>
+            ) : (
+              <section className="native-reader">
+                <div className="native-reader-hero">
+                  <div>
+                    <p className="native-kicker">Reader</p>
+                    <h2>Read the chapter.<br />Own the access.</h2>
+                    <p>No discovery feed. Publishers share links directly. Free chapters need no wallet.</p>
+                  </div>
+                  <div className="native-hero-art">
+                    <span>THE<br />SIGNAL</span><span>STATIC</span><span>RELAY</span>
+                  </div>
+                </div>
+                <div className="native-open">
+                  <div>
+                    <p className="native-kicker">Open a chapter</p>
+                    <p>Paste a chapter ID or a publisher link.</p>
+                  </div>
+                  <div className="native-open-row">
+                    <input value={chapterInput} onChange={(event) => setChapterInput(event.target.value)} placeholder="motto://chapter/0x… or 0x…" />
+                    <button disabled={!/0x[0-9a-fA-F]{64}/.test(chapterInput)} onClick={() => {
+                      const match = chapterInput.match(/0x[0-9a-fA-F]{64}/);
+                      if (match) setOpenChapter(match[0] as Hex);
+                    }}>Open chapter</button>
+                  </div>
+                </div>
+                <div className="native-section-head"><h2>On this device</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
+                {library.length === 0 ? <p className="native-empty">No chapters yet. Open a publisher link to start.</p> : (
+                  <div className="native-grid">
+                    {library.map((item) => (
+                      <button className="native-book" key={item.chapterId} onClick={() => setOpenChapter(item.chapterId as Hex)}>
+                        <div className="native-cover">{item.title.slice(0, 1)}</div>
+                        <strong>{item.title}</strong>
+                        <small>{item.publisher.slice(0, 6)}…{item.publisher.slice(-4)}</small>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )
+          ) : null}
 
-      <footer>Pre-alpha. No mainnet until the contract audit. No wallet keys are stored by this shell.</footer>
+          {tab === "publisher" ? <Publisher /> : null}
+
+          {tab === "library" ? (
+            <section className="native-reader">
+              <div className="native-section-head"><h2>Your chapters</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
+              {library.length === 0 ? <p className="native-empty">No chapters yet.</p> : (
+                <div className="native-grid">
+                  {library.map((item) => (
+                    <button className="native-book" key={item.chapterId} onClick={() => { setOpenChapter(item.chapterId as Hex); setTab("reader"); }}>
+                      <div className="native-cover">{item.title.slice(0, 1)}</div>
+                      <strong>{item.title}</strong>
+                      <small>{item.publisher}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {tab === "agent" ? (
+            <section className="native-reader">
+              <div className="native-agent-card">
+                <div>
+                  <p className="native-kicker">Public agent</p>
+                  <h2>{agentStatus?.configured ? agentStatus.address ?? "Descriptor found" : "No local agent descriptor"}</h2>
+                  <p>{agentProcess?.running ? "Agent process is running." : agentStatus?.configured ? "The app can see the agent identity." : "Create an agent descriptor with the agent service, then refresh."}</p>
+                </div>
+                <button onClick={() => void refreshAgentStatus()}>Refresh status</button>
+              </div>
+              <div className="native-form-grid">
+                <label>Agent binary<input value={agentBinary} onChange={(event) => setAgentBinary(event.target.value)} placeholder="bundled or /path/to/motto-agent" /></label>
+                <label>Agent private key<input type="password" value={agentKey} onChange={(event) => setAgentKey(event.target.value)} /></label>
+                <label>Descriptor transaction<input value={agentDescriptorTx} onChange={(event) => setAgentDescriptorTx(event.target.value)} placeholder="43-character Arweave id" /></label>
+                <label>Arweave JWK path<input value={agentJwkFile} onChange={(event) => setAgentJwkFile(event.target.value)} placeholder="~/.motto/agent-arweave.json" /></label>
+              </div>
+              <div className="native-actions">
+                <button disabled={agentProcess?.running} onClick={startAgent}>Start agent</button>
+                <button disabled={!agentProcess?.running} onClick={stopAgent}>Stop agent</button>
+              </div>
+              <p className="native-fine">The agent service is separate. It watches Sei, applies to offers, releases wrapped keys, and handles rewraps through the configured Tor proxy.</p>
+            </section>
+          ) : null}
+
+          {tab === "settings" ? (
+            <section className="native-settings">
+              <div className="native-panel">
+                <div className="native-section-head"><h2>Updates</h2><span className="native-chip">Signed releases</span></div>
+                <p>Update checks and downloads go through Tor. The manifest must be signed by the offline release key; the asset hash is verified before saving.</p>
+                <div className="native-actions">
+                  <button onClick={checkUpdate}>Check signed release</button>
+                  {updateInfo?.asset ? <button onClick={downloadUpdate}>Download verified asset</button> : null}
+                  <a className="native-link" href={updateInfo?.release_url ?? "https://github.com/mottosoup/motto-desktop/releases"}>Manual release page</a>
+                </div>
+                {updateStatus ? <p className="native-status">{updateStatus}</p> : null}
+                {updateError ? <p className="native-error">{updateError}</p> : null}
+                {updateInfo?.available ? <div className="native-update"><strong>{updateInfo.version}</strong><span>{updateInfo.notes}</span>{updateInfo.asset ? <span>{Math.round(updateInfo.asset.size / 1024 / 1024)} MB</span> : null}{downloaded ? <code>{downloaded}</code> : null}</div> : null}
+              </div>
+
+              <div className="native-panel">
+                <div className="native-section-head"><h2>Tor-only connection</h2><span className={`native-chip ${tor?.IsTor ? "good" : ""}`}>{tor?.IsTor ? "Verified" : "Not verified"}</span></div>
+                <p>All Sei and Arweave traffic uses the proxy below. There is no direct fallback. External wallets make their own connections outside Motto’s control.</p>
+                <div className="native-form-grid">
+                  <label>SOCKS5 proxy<input value={settings.proxy} onChange={(event) => update("proxy", event.target.value)} /></label>
+                  <label>Sei RPC<input value={settings.rpcUrl} onChange={(event) => update("rpcUrl", event.target.value)} /></label>
+                  <label>Arweave gateway<input value={settings.gateway} onChange={(event) => update("gateway", event.target.value)} /></label>
+                  <label>MottoMarket<input value={settings.contract} onChange={(event) => update("contract", event.target.value)} /></label>
+                </div>
+                <div className="native-actions"><button onClick={checkTor}>Check Tor</button><button onClick={checkChain}>Check Sei</button></div>
+                {status ? <p className="native-status">{status}</p> : null}
+                {error ? <p className="native-error">{error}</p> : null}
+                {chain ? <p className="native-fine">Chain {chain.chain_id} · block {chain.block_number}</p> : null}
+              </div>
+
+              <div className="native-panel">
+                <div className="native-section-head"><h2>Arweave diagnostic</h2></div>
+                <div className="native-open-row">
+                  <input value={txId} onChange={(event) => setTxId(event.target.value)} placeholder="43-character id" />
+                  <button disabled={!txId} onClick={fetchArweave}>Fetch through Tor</button>
+                </div>
+                {result ? <pre>{result}</pre> : null}
+              </div>
+            </section>
+          ) : null}
+        </div>
+        <footer className="native-footer">Pre-alpha. No mainnet until the contract audit. No wallet keys are stored by this shell.</footer>
+      </main>
     </div>
   );
+
 }

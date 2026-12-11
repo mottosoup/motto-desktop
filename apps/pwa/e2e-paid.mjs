@@ -210,7 +210,7 @@ try {
   );
   await page.goto(`http://localhost:${pwaPort}/chapter/${manifest.chapterId}`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "The Paid Chapter" }).waitFor({ timeout: 15_000 });
-  await page.getByRole("button", { name: /^Connect$/ }).click();
+  await page.locator(".wallet-chip").first().click();
   await page.waitForFunction(() => Boolean(document.querySelector(".wallet-chip")?.textContent?.includes("…")));
   await page.getByRole("button", { name: /Buy chapter/ }).click();
   await page.waitForFunction(() => {

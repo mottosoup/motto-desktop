@@ -306,7 +306,8 @@ export function ChapterPage() {
       {chapter && !chapter.exists ? <div className="notice danger"><Icon name="warning" /><span>Chapter not found on this network.</span></div> : null}
 
       {manifest && chapter ? (
-        <>
+        <div className="chapter-layout">
+          <div className="chapter-main">
           <div className="title-head">
             <Cover title={manifest.title} seed={chapterId} />
             <div>
@@ -369,13 +370,24 @@ export function ChapterPage() {
             <p className="muted small">Loading chapter…</p>
           )}
 
-          <div className="detail-list">
-            <div className="detail-row"><span>Publisher</span><strong>{publisher?.name ?? chapter.publisher}</strong></div>
-            <div className="detail-row"><span>Delivery</span><strong>{paid ? "Network agent" : "Direct from Arweave"}</strong></div>
-            <div className="detail-row"><span>Content hash</span><strong>{chapter.contentHash.slice(0, 10)}…</strong></div>
-            <div className="detail-row"><span>Manifest</span><strong>{chapter.manifestTxId.slice(0, 10)}…</strong></div>
           </div>
-        </>
+          <aside className="chapter-side">
+            <div className="publisher-mini">
+              <div className="store-mark">{publisher?.name.slice(0, 1).toUpperCase()}</div>
+              <div className="grow">
+                <p className="eyebrow">Publisher</p>
+                <strong>{publisher?.name ?? chapter.publisher}</strong>
+                <Link className="text-btn" to={`/publisher/${chapter.publisher}`}>Open publisher page</Link>
+              </div>
+            </div>
+            <div className="detail-list">
+              <div className="detail-row"><span>Delivery</span><strong>{paid ? "Network agent" : "Direct from Arweave"}</strong></div>
+              <div className="detail-row"><span>Content hash</span><strong>{chapter.contentHash.slice(0, 10)}…</strong></div>
+              <div className="detail-row"><span>Manifest</span><strong>{chapter.manifestTxId.slice(0, 10)}…</strong></div>
+              <div className="detail-row"><span>Network</span><strong>Sei testnet</strong></div>
+            </div>
+          </aside>
+        </div>
       ) : null}
 
       {showCheckout && manifest && chapter && paid ? (

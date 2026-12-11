@@ -50,45 +50,47 @@ export function Welcome() {
         <div className="welcome-cover two"><span>STATIC</span></div>
         <div className="welcome-cover three"><span>RELAY</span></div>
       </div>
-      <p className="eyebrow">Independent publishers</p>
-      <h1 className="welcome-h1">Find your shelf.</h1>
-      <p className="welcome-copy">
-        Follow a publisher to see their stories. Your library stays yours, even if you unfollow.
-      </p>
+      <div className="welcome-copy-wrap">
+        <p className="eyebrow">Independent publishers</p>
+        <h1 className="welcome-h1">Find your shelf.</h1>
+        <p className="welcome-copy">
+          Follow a publisher to see their stories. Your library stays yours, even if you unfollow.
+        </p>
 
-      <div className="code-card">
-        <label htmlFor="publisher-link">Publisher link, address, or chapter link</label>
-        <div className="code-row">
-          <input
-            id="publisher-link"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder="0x… or motto://chapter/…"
-            onKeyDown={(event) => {
-              if (event.key === "Enter") open();
-            }}
-          />
-          <button className="btn compact" onClick={open}>Open</button>
+        <div className="code-card">
+          <label htmlFor="publisher-link">Publisher link, address, or chapter link</label>
+          <div className="code-row">
+            <input
+              id="publisher-link"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              placeholder="0x… or motto://chapter/…"
+              onKeyDown={(event) => {
+                if (event.key === "Enter") open();
+              }}
+            />
+            <button className="btn compact" onClick={open}>Open</button>
+          </div>
+          {error ? <p className="field-error">{error}</p> : null}
+          <p className="field-hint">There is no global directory. Publishers share these links directly.</p>
         </div>
-        {error ? <p className="field-error">{error}</p> : null}
-        <p className="field-hint">There is no global directory. Publishers share these links directly.</p>
-      </div>
 
-      {demo ? (
-        <button
-          className="text-btn demo-link"
-          onClick={() => {
-            followPublisher(demo);
-            navigate(`/publisher/${demo.address}`);
-          }}
-        >
-          Try the hosted demo publisher <Icon name="next" />
-        </button>
-      ) : null}
+        {demo ? (
+          <button
+            className="text-btn demo-link"
+            onClick={() => {
+              followPublisher(demo);
+              navigate(`/publisher/${demo.address}`);
+            }}
+          >
+            Try the hosted demo publisher <Icon name="next" />
+          </button>
+        ) : null}
 
-      <div className="welcome-foot">
-        <Icon name="shield" />
-        <span>No wallet needed to follow or read free chapters.</span>
+        <div className="welcome-foot">
+          <Icon name="shield" />
+          <span>No wallet needed to follow or read free chapters.</span>
+        </div>
       </div>
     </section>
   );

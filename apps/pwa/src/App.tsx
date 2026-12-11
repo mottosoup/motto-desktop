@@ -1,5 +1,6 @@
 import { Link, Route, Routes } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav.js";
+import { DesktopNav } from "./components/DesktopNav.js";
 import { Icon } from "./components/Icon.js";
 import { WalletButton } from "./components/WalletButton.js";
 import { ChapterPage } from "./pages/Chapter.js";
@@ -13,6 +14,7 @@ import { Welcome } from "./pages/Welcome.js";
 export function App() {
   return (
     <div className="reader-shell">
+      <DesktopNav />
       <main className="app">
         <header className="topbar app-topbar">
           <Link to="/" className="brand"><Icon name="book" />motto</Link>
