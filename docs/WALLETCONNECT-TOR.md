@@ -66,10 +66,28 @@ This does not prove:
 
 ## Native status
 
-The native client's Sei and Arweave calls already use the Tauri `TorClient`. WalletConnect runs inside the WebView and is not covered by that transport.
+The native client now starts a local HTTP CONNECT proxy on Linux and configures the WebKitGTK `WebsiteDataManager` to use it for `http`, `https`, `ws`, and `wss`. The proxy forwards every CONNECT to the configured Tor SOCKS5 endpoint. Localhost and Tauri internal hosts are bypassed so the app shell can load.
 
-WebKitGTK exposes `NetworkProxySettings`, and a CONNECT request from a WebKit test reached a local Tor HTTP proxy. The native app does not configure that proxy yet, and Tauri does not expose it through the current builder. Native WalletConnect over Tor remains an implementation task.
+The native app was built and run with `MOTTO_TOR_PROXY=socks5h://127.0.0.1:9050`. A temporary test hook opened WalletConnect from the native WebView. The proxy observed:
+
+```text
+CONNECT pulse.walletconnect.org:443
+CONNECT api.web3modal.org:443
+CONNECT relay.walletconnect.org:443
+CONNECT verify.walletconnect.org:443
+```
+
+The proxy had established connections to Tor on `127.0.0.1:9050`, and TLS bytes flowed in both directions. This proves the native WebView's WalletConnect relay traffic is routed through the local Tor-backed proxy rather than direct clearnet.
+
+The temporary auto-open/debug hook was removed after the test.
+
+## Remaining native work
+
+- A full wallet-side pairing and signing test through the native app is not complete.
+- Windows uses WebView2 and macOS uses WKWebView; only the Linux WebKitGTK proxy path is implemented.
+- The proxy is fail-closed: if the local proxy or Tor is unavailable, WebView relay connections fail. This needs a user-facing error state and an explicit test with Tor stopped.
+- The proxy currently uses `MOTTO_TOR_PROXY` at startup, not the settings value edited in the UI. Restarting the app is required to change it.
 
 ## Next step
 
-Configure the Tauri WebView to use a local Tor HTTP CONNECT proxy, then repeat the hosted WalletConnect test inside the native app on Linux, Windows, and macOS. Do not claim native Tor-only WalletConnect until that passes.
+Add a wallet harness that pairs with the native app and completes a signing request through the Tor proxy, then implement equivalent WebView proxy configuration for Windows and macOS. Do not claim native Tor-only WalletConnect on those platforms until each passes.

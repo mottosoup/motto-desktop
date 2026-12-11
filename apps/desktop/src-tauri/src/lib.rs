@@ -5,6 +5,7 @@ use serde_json::Value;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
+mod tor_proxy;
 
 const RELEASE_KEY: &str = include_str!("../release-key.pub");
 
@@ -232,6 +233,44 @@ fn platform() -> &'static str {
 pub fn run() {
     tauri::Builder::default()
         .manage(AgentProcess::default())
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            {
+                let tor_proxy = std::env::var("MOTTO_TOR_PROXY")
+                    .unwrap_or_else(|_| "socks5h://127.0.0.1:9050".into());
+                let port = tauri::async_runtime::block_on(tor_proxy::start(&tor_proxy))?;
+                let proxy_url = format!("http://127.0.0.1:{port}");
+                let window = app
+                    .get_webview_window("main")
+                    .ok_or("main window missing")?;
+                let proxy_for_webview = proxy_url.clone();
+                window.with_webview(move |webview| {
+                    use webkit2gtk::{
+                        NetworkProxyMode, NetworkProxySettings, WebViewExt, WebsiteDataManagerExt,
+                    };
+                    let manager = webview
+                        .inner()
+                        .website_data_manager()
+                        .expect("webview data manager");
+                    let mut settings = NetworkProxySettings::new(
+                        Some(&proxy_for_webview),
+                        &[
+                            "localhost",
+                            "127.0.0.1",
+                            "::1",
+                            "tauri.localhost",
+                            "ipc.localhost",
+                        ],
+                    );
+                    for scheme in ["http", "https", "ws", "wss"] {
+                        settings.add_proxy_for_scheme(scheme, &proxy_for_webview);
+                    }
+                    manager
+                        .set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut settings));
+                })?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             tor_status,
             chain_status,
