@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motto Native — Publishing Wallet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:wght@400;450;500;550;600;650;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f7f3ea;
+  --surface: #fffdf8;
+  --ink: #24202b;
+  --muted: #756d70;
+  --line: #ddd4c5;
+  --mint: #cfe3d5;
+  --mint-deep: #2f5b4c;
+  --lilac: #ddd2ec;
+  --lilac-deep: #5b4a70;
+  --apricot: #efad8e;
+  --apricot-deep: #7c3f2c;
+  --display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: #e7e0d4;
+  color: var(--ink);
+  font-family: var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; }
+[hidden] { display: none !important; }
+button { color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+svg { display: block; }
+.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+
+.wallet-shell {
+  width: min(100%, 1440px);
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 292px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px #24202b14, 0 36px 100px -60px #24202b66;
+}
+
+/* ── rail ─────────────────────────────────────────────── */
+.rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: 100dvh;
+  padding: 24px 16px 20px;
+  border-right: 1px solid var(--line);
+  background: #f2ecdf;
+  display: flex;
+  flex-direction: column;
+}
+.brand { display: flex; align-items: center; gap: 9px; padding: 0 8px; font: 800 29px/1 var(--display); letter-spacing: -.075em; }
+.brand svg { width: 25px; height: 27px; }
+.rail-kicker { margin: 25px 8px 7px; font: 700 8.5px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.nav { display: grid; gap: 2px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 41px; padding: 0 10px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11.5px; font-weight: 600;
+  text-align: left;
+}
+.nav-item:hover { background: #e7dfd1; color: var(--ink); }
+.nav-item.active { background: var(--ink); color: var(--paper); }
+.rail-gap { flex: 1; min-height: 24px; }
+.rail-vault {
+  margin: 0 2px 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #faf6ec;
+}
+.rail-vault .row { display: flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 650; }
+.rail-vault .dot { width: 6px; height: 6px; border-radius: 50%; background: #39815f; }
+.rail-vault p { margin: 6px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.rail-wallet { padding: 0 8px; }
+.rail-wallet .kicker { margin: 0 0 6px; }
+.rail-chip { width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: 10px; font-weight: 650; }
+.rail-note { margin: 13px 8px 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 8.5px; line-height: 1.55; }
+
+/* ── top / main ───────────────────────────────────────── */
+.main { min-width: 0; padding: 26px 36px 38px; }
+.mobile-head { display: none; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.kicker { margin: 0 0 9px; font: 700 8.5px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.top h1 { margin: 0; font: 800 clamp(34px, 4vw, 52px)/0.94 var(--display); letter-spacing: -.07em; }
+.top h1 em { font-style: normal; color: #6c587c; }
+.top-sub { margin: 10px 0 0; max-width: 440px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.top-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 8.5px; font-weight: 650; color: var(--muted); white-space: nowrap; }
+.chip.good { background: var(--mint); border-color: #b8d2c2; color: var(--mint-deep); }
+.chip.dark { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+.hero-actions { display: flex; gap: 8px; margin: 18px 0 22px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 9px; font-size: 10px; font-weight: 650; border: 1px solid transparent; }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: #3b3445; }
+.btn.secondary { background: transparent; border-color: #c8bfb0; color: var(--ink); }
+.btn.secondary:hover { background: #efe8db; }
+.btn.small { min-height: 31px; padding: 0 9px; font-size: 9px; border-radius: 7px; }
+.link-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0; font-size: 9px; font-weight: 650; color: var(--muted); }
+.link-btn:hover { color: var(--ink); }
+
+/* ── ledger pair ──────────────────────────────────────── */
+.ledger-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  border: 1px solid #cfc5b6;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 8px 0 -3px #d8cfc0, 0 18px 34px -30px #24202b55;
+}
+.ledger-card { position: relative; min-width: 0; padding: 21px 21px 15px; }
+.ledger-card.sei { background: linear-gradient(145deg, #e6f0e7 0%, #d7e8dc 100%); }
+.ledger-card.ar { background: linear-gradient(145deg, #eee7f5 0%, #e4d9ef 100%); }
+.ledger-card:before { content: ""; position: absolute; inset: 10px; border: 1px solid #24202b1c; border-radius: 11px; pointer-events: none; }
+.ledger-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ledger-label { display: flex; align-items: center; gap: 7px; font: 700 8px/1.2 var(--body); letter-spacing: .13em; text-transform: uppercase; }
+.ledger-label .mark { width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 6px; display: grid; place-items: center; font: 700 8px/1 var(--mono); }
+.ledger-card.sei .ledger-label { color: var(--mint-deep); }
+.ledger-card.ar .ledger-label { color: var(--lilac-deep); }
+.ledger-note { font-size: 8.5px; color: #5f585f; }
+.balance { margin: 20px 0 0; font: 500 clamp(31px, 3.2vw, 42px)/0.9 var(--mono); letter-spacing: -.065em; }
+.balance .unit { margin-left: 6px; font: 700 12px/1 var(--body); letter-spacing: .02em; color: #5b535c; }
+.balance-sub { margin: 8px 0 0; font-size: 9px; color: #5d565e; }
+.ledger-actions { display: flex; gap: 6px; margin-top: 17px; }
+.ledger-address { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #24202b22; color: #5d565e; font: 500 8.5px/1.2 var(--mono); }
+.copy-mini { padding: 0; color: #5d565e; }
+.copy-mini:hover { color: var(--ink); }
+.ledger-seam { position: relative; background: #f7f1e6; }
+.ledger-seam:before { content: ""; position: absolute; top: 13px; bottom: 13px; left: 0; border-left: 1px dashed #bdb2a1; }
+.ledger-seam span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-90deg); padding: 5px 6px; background: #f7f1e6; color: #8b8174; font: 700 6.5px/1 var(--body); letter-spacing: .15em; white-space: nowrap; }
+
+.runway { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 13px; border: 1px dashed #cdc3b3; border-radius: 10px; background: #fbf7ee; }
+.runway p { margin: 0; font-size: 9px; color: var(--muted); line-height: 1.45; }
+.runway strong { color: var(--ink); font-weight: 650; }
+.runway code { font: 500 9px/1.2 var(--mono); color: var(--ink); }
+
+/* ── activity ─────────────────────────────────────────── */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin: 26px 0 10px; }
+.section-head h2 { margin: 0; font: 700 19px/1.1 var(--display); letter-spacing: -.035em; }
+.filters { display: flex; gap: 4px; }
+.filter { padding: 5px 7px; border-radius: 5px; color: var(--muted); font-size: 8px; font-weight: 650; }
+.filter:hover { background: #ece5d8; color: var(--ink); }
+.filter.active { background: var(--ink); color: var(--paper); }
+.ledger-table { border-top: 1px solid var(--line); }
+.ledger-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 85px 112px; gap: 12px; align-items: center; min-height: 49px; border-bottom: 1px solid var(--line); }
+.ledger-row.head { min-height: 26px; color: var(--muted); font: 700 7.5px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; }
+.ledger-date { color: var(--muted); font: 500 8.5px/1.3 var(--mono); }
+.ledger-name { min-width: 0; }
+.ledger-name strong { display: block; font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 8.5px; }
+.network { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 3px 6px; border-radius: 4px; font: 600 7.5px/1 var(--body); letter-spacing: .02em; }
+.network.sei { background: var(--mint); color: var(--mint-deep); }
+.network.ar { background: var(--lilac); color: var(--lilac-deep); }
+.amount { text-align: right; font: 500 9px/1.35 var(--mono); white-space: nowrap; }
+.amount.credit { color: #2e7658; }
+.amount small { display: block; color: var(--muted); font: 500 7.5px/1.3 var(--body); }
+.empty-filter { display: none; padding: 16px 0; color: var(--muted); font-size: 10px; }
+
+/* ── right rail ───────────────────────────────────────── */
+.right { min-width: 0; padding: 26px 22px 30px; border-left: 1px solid var(--line); background: #fbf7ee; }
+.vault-card { position: relative; overflow: hidden; padding: 17px; border-radius: 14px; background: var(--ink); color: var(--paper); }
+.vault-card:after { content: ""; position: absolute; right: -23px; top: -28px; width: 105px; height: 105px; border: 1px solid #fffaf126; border-radius: 50%; box-shadow: 0 0 0 18px #fffaf10b, 0 0 0 36px #fffaf108; }
+.vault-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vault-top .kicker { color: #cfc5d8; margin: 0; }
+.vault-lock { width: 29px; height: 29px; border: 1px solid #fffaf133; border-radius: 8px; display: grid; place-items: center; color: var(--mint); }
+.vault-card h3 { margin: 13px 0 4px; font: 700 19px/1.05 var(--display); letter-spacing: -.035em; }
+.vault-card p { margin: 0; max-width: 220px; color: #cfc7d3; font-size: 9px; line-height: 1.5; }
+.vault-status { display: flex; align-items: center; gap: 6px; margin-top: 13px; color: var(--mint); font-size: 8.5px; font-weight: 650; }
+.vault-status .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--mint); }
+.vault-actions { display: flex; gap: 6px; margin-top: 14px; }
+.vault-actions .btn { min-height: 32px; font-size: 8.5px; padding: 0 9px; }
+.vault-actions .btn.primary { background: var(--paper); color: var(--ink); }
+.vault-actions .btn.secondary { border-color: #fffaf133; color: var(--paper); }
+.vault-actions .btn.secondary:hover { background: #fffaf110; }
+
+.side-card { margin-top: 13px; padding: 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+.side-card .kicker { margin: 0 0 7px; }
+.side-card h4 { margin: 0; font: 700 14px/1.15 var(--display); letter-spacing: -.025em; }
+.side-card p { margin: 5px 0 0; color: var(--muted); font-size: 8.5px; line-height: 1.5; }
+.reserve { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ded6c8; font-size: 9px; }
+.reserve:last-child { border-bottom: 0; padding-bottom: 0; }
+.reserve span { color: var(--muted); }
+.reserve strong { font: 500 9px/1.2 var(--mono); }
+.backup-warning { display: flex; gap: 8px; margin-top: 13px; padding: 10px; border: 1px solid #d9a98e; border-radius: 9px; background: #fae9dd; color: var(--apricot-deep); font-size: 8.5px; line-height: 1.45; }
+.backup-warning .i { width: 14px; height: 14px; margin-top: 1px; }
+.side-note { margin: 15px 2px 0; color: var(--muted); font-size: 8px; line-height: 1.5; }
+.side-note strong { color: var(--ink); }
+
+/* ── responsive ───────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .wallet-shell { grid-template-columns: 210px minmax(0, 1fr); }
+  .right { grid-column: 2; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; border-left: 0; border-top: 1px solid var(--line); padding: 20px 26px 24px; }
+  .right .side-card { margin-top: 0; }
+  .right .side-note { grid-column: 1 / -1; margin-top: 0; }
+  .vault-card { min-height: 100%; }
+  .vault-actions { flex-wrap: wrap; }
+  .backup-warning { margin-top: 0; }
+}
+@media (max-width: 900px) {
+  body { background: var(--paper); }
+  .wallet-shell { display: block; box-shadow: none; }
+  .rail { display: none; }
+  .mobile-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0; }
+  .mobile-head .brand { font-size: 24px; padding: 0; }
+  .mobile-head .brand svg { width: 21px; height: 23px; }
+  .mobile-head .chip { min-height: 26px; }
+  .main { padding: 16px 16px 92px; }
+  .top { display: block; padding-bottom: 16px; }
+  .top h1 { font-size: 36px; }
+  .top-tools { justify-content: flex-start; margin-top: 13px; }
+  .hero-actions { margin: 14px 0 16px; }
+  .hero-actions .btn { flex: 1; }
+  .ledger-shell { grid-template-columns: 1fr; }
+  .ledger-seam { height: 1px; background: #f7f1e6; }
+  .ledger-seam:before { top: 0; bottom: auto; left: 13px; right: 13px; border-left: 0; border-top: 1px dashed #bdb2a1; }
+  .ledger-seam span { transform: translate(-50%, -50%); padding: 0 5px; }
+  .ledger-card { padding: 19px 18px 14px; }
+  .balance { margin-top: 16px; font-size: 34px; }
+  .runway { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .ledger-row { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; min-height: 52px; }
+  .ledger-row.head { display: none; }
+  .ledger-row .network { grid-column: 2; margin-top: -7px; width: fit-content; }
+  .ledger-row .amount { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
+  .right { display: block; padding: 18px 16px 98px; border-top: 1px solid var(--line); }
+  .right .side-card { margin-top: 12px; }
+  .right .backup-warning { margin-top: 12px; }
+  .side-note { margin: 14px 0 0; }
+  .mobile-nav { display: grid; position: sticky; bottom: 0; z-index: 15; grid-template-columns: repeat(6, 1fr); gap: 1px; padding: 7px 6px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #f7f3eaf2; backdrop-filter: blur(12px); position: fixed; left: 0; right: 0; bottom: 0; }
+  .mobile-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 45px; border-radius: 8px; color: var(--muted); font-size: 6.6px; font-weight: 650; }
+  .mobile-nav button.active { background: var(--ink); color: var(--paper); }
+  .mobile-nav .i { width: 15px; height: 15px; }
+}
+@media (min-width: 901px) { .mobile-nav { display: none; } }
+@media (max-width: 420px) {
+  .top h1 { font-size: 33px; }
+  .ledger-actions .btn { flex: 1; }
+  .ledger-address { font-size: 7.5px; }
+  .section-head h2 { font-size: 18px; }
+  .filters .filter { padding: 4px 5px; font-size: 7.5px; }
+}
+
+/* ── sheets ───────────────────────────────────────────── */
+.sheet-layer { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; padding: 20px; background: #24202b66; backdrop-filter: blur(3px); }
+.sheet-layer.open { display: flex; }
+.sheet { width: min(100%, 490px); max-height: min(92dvh, 720px); overflow: auto; border: 1px solid #cfc5b6; border-radius: 18px; background: var(--surface); box-shadow: 0 30px 80px -30px #24202b99; animation: sheet-in .18s ease-out; }
+@keyframes sheet-in { from { opacity: .5; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 2px 0 0; font: 700 25px/1 var(--display); letter-spacing: -.045em; }
+.sheet-head p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.45; }
+.sheet-close { width: 31px; height: 31px; border: 1px solid var(--line); border-radius: 8px; display: grid; place-items: center; background: var(--paper); }
+.sheet-close:hover { background: #eee6d9; }
+.sheet-body { padding: 14px 18px 18px; }
+.asset-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #f1ebdf; }
+.asset-tab { min-height: 31px; border-radius: 5px; color: var(--muted); font-size: 9px; font-weight: 650; }
+.asset-tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px #24202b14; }
+.asset-pane { display: none; }
+.asset-pane.active { display: block; }
+.qr-wrap { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 16px 0 13px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbf7ee; }
+.qr { width: 136px; height: 136px; padding: 9px; background: var(--surface); border: 1px solid #d9cfc0; border-radius: 6px; }
+.qr svg { width: 100%; height: 100%; }
+.qr-copy { min-width: 0; }
+.qr-copy .kicker { margin-bottom: 6px; }
+.qr-copy strong { display: block; font: 600 12px/1.2 var(--display); letter-spacing: -.02em; }
+.qr-copy p { margin: 4px 0 0; color: var(--muted); font-size: 8.5px; line-height: 1.45; }
+.address-box { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.address-box code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 500 9px/1.4 var(--mono); color: var(--ink); }
+.copy-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font-size: 8px; font-weight: 650; }
+.copy-btn:hover { background: #eee6d9; }
+.net-note { display: flex; gap: 7px; margin-top: 10px; padding: 9px; border-radius: 7px; background: #f3ede2; color: var(--muted); font-size: 8px; line-height: 1.5; }
+.net-note .i { width: 13px; height: 13px; margin-top: 1px; }
+.sheet-form { display: grid; gap: 10px; margin-top: 13px; }
+.field label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; color: var(--muted); font-size: 8px; font-weight: 650; }
+.field label strong { color: var(--ink); font: 500 8px/1 var(--mono); }
+.field input { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #cfc5b6; border-radius: 7px; background: var(--paper); color: var(--ink); font: 500 10px/1 var(--mono); }
+.field input::placeholder { color: #9b9187; }
+.amount-wrap { position: relative; }
+.amount-wrap input { padding-right: 50px; }
+.amount-wrap .unit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 8px; font-weight: 650; }
+.max-btn { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); padding: 3px 4px; border-radius: 4px; background: var(--mint); color: var(--mint-deep); font-size: 7px; font-weight: 700; }
+.fee-line { display: flex; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 8.5px; }
+.fee-line strong { color: var(--ink); font: 500 8.5px/1.2 var(--mono); }
+.warning-line { display: flex; gap: 7px; padding: 9px; border: 1px solid #d9a98e; border-radius: 7px; background: #fae9dd; color: var(--apricot-deep); font-size: 8px; line-height: 1.45; }
+.warning-line .i { width: 13px; height: 13px; margin-top: 1px; }
+.sheet-actions { display: flex; gap: 7px; margin-top: 13px; }
+.sheet-actions .btn { flex: 1; min-height: 38px; }
+.review-card { margin-top: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #fbf7ee; }
+.review-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #e2dacb; font-size: 9px; }
+.review-line:last-child { border-bottom: 0; padding-bottom: 0; }
+.review-line span { color: var(--muted); }
+.review-line strong { font: 500 9px/1.3 var(--mono); text-align: right; word-break: break-all; }
+.toast { position: fixed; z-index: 95; left: 50%; bottom: 26px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; padding: 9px 13px; border-radius: 7px; background: var(--ink); color: var(--paper); font-size: 9px; font-weight: 600; transition: .18s ease; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (max-width: 560px) {
+  .sheet-layer { align-items: flex-end; padding: 0; }
+  .sheet { width: 100%; max-height: 92dvh; border-radius: 18px 18px 0 0; border-bottom: 0; }
+  .sheet-head { padding-top: 16px; }
+  .qr-wrap { gap: 12px; }
+  .qr { width: 112px; height: 112px; padding: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .toast { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wallet-shell">
+  <aside class="rail">
+    <div class="brand" aria-label="Motto">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3.2-1.5 5.6-1.5 8 0v14c-2.4-1.5-4.8-1.5-8 0v-14Z"/><path d="M20 5.5c-3.2-1.5-5.6-1.5-8 0v14c2.4-1.5 4.8-1.5 8 0v-14Z"/></svg>
+      <span>motto</span>
+    </div>
+    <p class="rail-kicker">Native</p>
+    <nav class="nav" aria-label="Main navigation">
+      <button class="nav-item"><svg class="i" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/></svg>Reader</button>
+      <button class="nav-item"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM11 4h4v16h-4z"/></svg>Publisher</button>
+      <button class="nav-item"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M12 11v4"/></svg>Agent</button>
+      <button class="nav-item active"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 13h2"/></svg>Wallet</button>
+      <button class="nav-item"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM11 4h4v16h-4zM18 5l3-1 4 15-3 1z"/></svg>Library</button>
+      <button class="nav-item"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>Settings</button>
+    </nav>
+    <div class="rail-gap"></div>
+    <div class="rail-vault">
+      <div class="row"><span class="dot"></span>Local vault unlocked</div>
+      <p>Sei + Arweave keys stay on this device.</p>
+    </div>
+    <div class="rail-wallet">
+      <p class="rail-kicker">Account</p>
+      <button class="rail-chip"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:#39815f"></span>publisher.local</button>
+    </div>
+    <p class="rail-note">No WalletConnect for publishing. Your keys never leave this device.</p>
+  </aside>
+
+  <main class="main">
+    <header class="mobile-head">
+      <div class="brand" aria-label="Motto">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3.2-1.5 5.6-1.5 8 0v14c-2.4-1.5-4.8-1.5-8 0v-14Z"/><path d="M20 5.5c-3.2-1.5-5.6-1.5-8 0v14c2.4-1.5 4.8-1.5 8 0v-14Z"/></svg>
+        <span>motto</span>
+      </div>
+      <span class="chip good"><span class="dot"></span>Vault unlocked</span>
+    </header>
+
+    <div class="top">
+      <div>
+        <p class="kicker">Publishing account</p>
+        <h1>Two ledgers.<br><em>One vault.</em></h1>
+        <p class="top-sub">Sei settles your chapters. Arweave keeps them. Both keys live in this app — no external wallet prompts.</p>
+      </div>
+      <div class="top-tools">
+        <span class="chip dark"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Local signer</span>
+        <span class="chip">No WalletConnect</span>
+      </div>
+    </div>
+
+    <div class="hero-actions">
+      <button class="btn primary" data-sheet="receive"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></svg>Add funds</button>
+      <button class="btn secondary" data-sheet="send"><svg class="i" viewBox="0 0 24 24"><path d="M12 20V8m-5 5 5-5 5 5M4 4h16"/></svg>Send</button>
+    </div>
+
+    <section aria-label="Balances" class="ledger-shell">
+      <article class="ledger-card sei">
+        <div class="ledger-head">
+          <div class="ledger-label"><span class="mark">S</span>Sei · settlement</div>
+          <span class="ledger-note">Gas + purchases</span>
+        </div>
+        <p class="balance">18.4200<span class="unit">SEI</span></p>
+        <p class="balance-sub">Ready for publishing and reader purchases.</p>
+        <div class="ledger-actions">
+          <button class="btn secondary small" data-sheet="receive" data-asset="sei">Receive</button>
+          <button class="btn secondary small" data-sheet="send" data-asset="sei">Send</button>
+        </div>
+        <div class="ledger-address"><span>0x2897…58dc</span><button class="copy-mini" data-copy="0x28972972eA7c8d436F2B522CE50819Cd523958Dc" aria-label="Copy Sei address"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
+      </article>
+      <div class="ledger-seam" aria-hidden="true"><span>ONE VAULT</span></div>
+      <article class="ledger-card ar">
+        <div class="ledger-head">
+          <div class="ledger-label"><span class="mark">A</span>Arweave · permanence</div>
+          <span class="ledger-note">Upload budget</span>
+        </div>
+        <p class="balance">5.5560<span class="unit">AR</span></p>
+        <p class="balance-sub">≈ 528 MB of permanent storage.</p>
+        <div class="ledger-actions">
+          <button class="btn secondary small" data-sheet="receive" data-asset="ar">Receive</button>
+          <button class="btn secondary small" data-sheet="send" data-asset="ar">Send</button>
+        </div>
+        <div class="ledger-address"><span>MG9zd…pKRw</span><button class="copy-mini" data-copy="MG9zdawyHLfnk2cSAgeeC4UIxa3mftfnzmgW6LupKRw" aria-label="Copy Arweave address"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
+      </article>
+    </section>
+
+    <div class="runway">
+      <p><strong>Publishing runway</strong> — current average chapter is 6.8 MB. This balance covers about 77 chapters; keep 0.20 AR for manifests.</p>
+      <code>5.556 AR</code>
+    </div>
+
+    <div class="section-head">
+      <h2>Ledger activity</h2>
+      <div class="filters" role="group" aria-label="Filter activity">
+        <button class="filter active" data-filter="all">All</button>
+        <button class="filter" data-filter="sei">Sei</button>
+        <button class="filter" data-filter="ar">Arweave</button>
+      </div>
+    </div>
+    <div class="ledger-table" id="activity">
+      <div class="ledger-row head"><span>Date</span><span>Entry</span><span>Network</span><span style="text-align:right">Amount</span></div>
+      <div class="ledger-row" data-network="sei">
+        <span class="ledger-date">DEC 12</span>
+        <div class="ledger-name"><strong>Chapter 03 published</strong><small>Sei gas · The Signal</small></div>
+        <span class="network sei">SEI</span>
+        <div class="amount">−0.0041<small>SEI</small></div>
+      </div>
+      <div class="ledger-row" data-network="ar">
+        <span class="ledger-date">DEC 12</span>
+        <div class="ledger-name"><strong>Manifest upload</strong><small>Chapter 03 · Arweave</small></div>
+        <span class="network ar">AR</span>
+        <div class="amount">−0.0022<small>AR</small></div>
+      </div>
+      <div class="ledger-row" data-network="ar">
+        <span class="ledger-date">DEC 11</span>
+        <div class="ledger-name"><strong>Top up from exchange</strong><small>Arweave deposit</small></div>
+        <span class="network ar">AR</span>
+        <div class="amount credit">+5.5560<small>AR</small></div>
+      </div>
+      <div class="ledger-row" data-network="sei">
+        <span class="ledger-date">DEC 11</span>
+        <div class="ledger-name"><strong>Agent release · Chapter 02</strong><small>Published by Mina Park</small></div>
+        <span class="network sei">SEI</span>
+        <div class="amount credit">+0.00095<small>SEI</small></div>
+      </div>
+      <div class="ledger-row" data-network="sei">
+        <span class="ledger-date">DEC 10</span>
+        <div class="ledger-name"><strong>Purchase · Glass Harbor</strong><small>Reader purchase</small></div>
+        <span class="network sei">SEI</span>
+        <div class="amount">−0.0010<small>SEI</small></div>
+      </div>
+      <p class="empty-filter" id="empty-filter">No entries for this network yet.</p>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button><svg class="i" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3Z"/><path d="M9 20v-7h6v7"/></svg>Reader</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM11 4h4v16h-4z"/></svg>Publisher</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M12 11v4"/></svg>Agent</button>
+      <button class="active"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M16 13h2"/></svg>Wallet</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM11 4h4v16h-4zM18 5l3-1 4 15-3 1z"/></svg>Library</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>Settings</button>
+    </nav>
+  </main>
+
+  <aside class="right">
+    <div class="vault-card">
+      <div class="vault-top"><p class="kicker">Your vault</p><span class="vault-lock"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span></div>
+      <h3>Unlocked for this session.</h3>
+      <p>Sei and Arweave keys are encrypted on this device. They never go to a Motto server.</p>
+      <div class="vault-status"><span class="dot"></span>Last backup: 6 days ago</div>
+      <div class="vault-actions">
+        <button class="btn primary" data-sheet="backup">Back up vault</button>
+        <button class="btn secondary" data-toast="Vault locked — mockup only.">Lock</button>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <p class="kicker">Reserve</p>
+      <div class="reserve"><span>Sei gas floor</span><strong>0.50 SEI</strong></div>
+      <div class="reserve"><span>Manifest reserve</span><strong>0.20 AR</strong></div>
+      <div class="reserve"><span>Publishing runway</span><strong>~77 ch.</strong></div>
+      <p style="margin-top:9px">Reserves are a local warning, not a lock. You can still spend below them.</p>
+    </div>
+
+    <div class="side-card">
+      <p class="kicker">Next step</p>
+      <h4>Back up before you fund.</h4>
+      <p>Export an encrypted vault file and keep it somewhere separate from this device.</p>
+      <button class="btn secondary small" style="margin-top:10px" data-sheet="backup">Export encrypted backup</button>
+    </div>
+
+    <div class="backup-warning">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+      <span>If you lose this device without a backup, Motto cannot recover your keys.</span>
+    </div>
+    <p class="side-note"><strong>Local signer.</strong> Publishing signs both ledgers inside this app. No WalletConnect session, no external wallet prompts.</p>
+  </aside>
+</div>
+
+<!-- Receive sheet -->
+<div class="sheet-layer" id="sheet-receive" role="dialog" aria-modal="true" aria-labelledby="receive-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><p class="kicker">Top up</p><h2 id="receive-title">Receive funds</h2><p>Choose the network first. They are separate addresses.</p></div>
+      <button class="sheet-close" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="asset-tabs" role="tablist" aria-label="Receive asset">
+        <button class="asset-tab active" data-receive-tab="sei" role="tab" aria-selected="true">Sei</button>
+        <button class="asset-tab" data-receive-tab="ar" role="tab" aria-selected="false">Arweave</button>
+      </div>
+      <div class="asset-pane active" data-receive-pane="sei">
+        <div class="qr-wrap">
+          <div class="qr" aria-label="QR code for Sei address">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" class="segno" preserveAspectRatio="xMidYMid meet"><path fill="#fffdf8" d="M0 0h29v29h-29z"/><path class="qrline" stroke="#24202b" d="M0 0.5h7m2 0h1m2 0h2m2 0h2m2 0h1m1 0h7m-29 1h1m5 0h1m1 0h1m2 0h3m8 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m2 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m1 0h2m5 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h2m3 0h3m3 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h2m2 0h1m1 0h1m1 0h1m1 0h2m-20 1h1m5 0h1m1 0h1m1 0h1m1 0h2m1 0h4m1 0h3m2 0h3m-28 1h1m3 0h1m2 0h1m1 0h1m2 0h1m2 0h2m2 0h3m2 0h1m2 0h1m-27 1h1m1 0h5m2 0h2m2 0h2m1 0h2m4 0h2m2 0h1m-28 1h4m1 0h1m3 0h3m2 0h1m1 0h1m1 0h5m1 0h1m3 0h1m-28 1h1m1 0h1m1 0h2m1 0h2m1 0h1m2 0h4m1 0h2m1 0h3m2 0h2m-29 1h1m1 0h2m1 0h1m1 0h1m2 0h1m2 0h4m1 0h1m1 0h1m1 0h3m1 0h3m-27 1h3m1 0h1m8 0h4m2 0h1m1 0h3m1 0h1m-28 1h1m1 0h1m8 0h1m2 0h3m2 0h1m1 0h1m1 0h2m1 0h1m1 0h1m-29 1h1m2 0h2m1 0h1m2 0h1m4 0h2m4 0h2m3 0h4m-29 1h2m1 0h1m1 0h1m2 0h1m2 0h2m3 0h1m1 0h2m1 0h5m1 0h2m-29 1h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h1m-29 1h1m1 0h3m2 0h3m1 0h1m7 0h1m4 0h1m-25 1h1m1 0h1m1 0h3m1 0h1m2 0h4m1 0h3m1 0h8m-20 1h1m1 0h1m3 0h3m2 0h2m3 0h1m1 0h2m-28 1h7m4 0h3m1 0h2m2 0h2m1 0h1m1 0h1m1 0h2m-28 1h1m5 0h1m3 0h3m1 0h1m5 0h1m3 0h1m3 0h1m-29 1h1m1 0h3m1 0h1m6 0h3m2 0h7m2 0h1m-28 1h1m1 0h3m1 0h1m3 0h1m1 0h1m2 0h1m5 0h1m1 0h1m2 0h1m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m2 0h1m2 0h2m1 0h2m1 0h2m1 0h1m-28 1h1m5 0h1m3 0h4m2 0h1m1 0h2m1 0h3m2 0h1m1 0h1m-29 1h7m1 0h2m1 0h1m4 0h3m2 0h1m1 0h4"/></svg>
+</div>
+          <div class="qr-copy"><p class="kicker">Scan or copy</p><strong>Sei address</strong><p>For gas and reader purchases. Send only SEI on the Sei network.</p></div>
+        </div>
+        <div class="address-box"><code>0x28972972eA7c8d436F2B522CE50819Cd523958Dc</code><button class="copy-btn" data-copy="0x28972972eA7c8d436F2B522CE50819Cd523958Dc"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
+        <div class="net-note"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>Use the Sei network only. Sending another asset or network to this address can lose funds.</span></div>
+      </div>
+      <div class="asset-pane" data-receive-pane="ar">
+        <div class="qr-wrap">
+          <div class="qr" aria-label="QR code for Arweave address">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno" preserveAspectRatio="xMidYMid meet"><path fill="#fffdf8" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#24202b" d="M0 0.5h7m1 0h3m3 0h2m1 0h1m1 0h1m1 0h4m1 0h7m-33 1h1m5 0h1m3 0h5m2 0h1m2 0h1m1 0h1m3 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m3 0h1m1 0h1m8 0h3m2 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m7 0h1m1 0h1m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h3m1 0h1m1 0h2m10 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-24 1h2m1 0h1m5 0h1m2 0h1m1 0h1m-23 1h7m2 0h3m1 0h1m7 0h1m1 0h1m2 0h2m3 0h1m-29 1h1m2 0h3m1 0h2m1 0h3m3 0h1m2 0h1m1 0h2m2 0h2m1 0h1m-33 1h10m4 0h2m2 0h1m1 0h3m1 0h2m2 0h2m1 0h1m-32 1h2m1 0h1m1 0h1m2 0h2m2 0h3m1 0h1m3 0h2m1 0h1m2 0h1m3 0h1m-31 1h2m4 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h2m1 0h1m1 0h3m2 0h1m-31 1h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m5 0h2m3 0h1m3 0h1m-26 1h2m1 0h2m1 0h4m1 0h1m3 0h1m5 0h2m1 0h3m-32 1h4m1 0h1m1 0h3m5 0h1m2 0h6m1 0h1m4 0h2m-30 1h1m1 0h3m3 0h1m1 0h2m3 0h2m2 0h2m1 0h2m2 0h2m1 0h2m-33 1h2m1 0h1m1 0h1m1 0h2m2 0h1m1 0h3m1 0h7m7 0h2m-32 1h1m2 0h1m1 0h2m3 0h1m1 0h2m1 0h2m2 0h3m1 0h3m2 0h3m-32 1h1m1 0h4m1 0h1m4 0h4m1 0h1m2 0h4m2 0h2m1 0h3m-30 1h2m2 0h1m1 0h1m2 0h1m1 0h1m6 0h1m1 0h1m1 0h2m2 0h2m2 0h1m-33 1h1m1 0h2m5 0h1m1 0h2m1 0h2m1 0h7m1 0h2m3 0h1m-31 1h1m3 0h1m1 0h1m7 0h1m1 0h1m9 0h4m1 0h1m-32 1h1m1 0h1m1 0h1m3 0h1m2 0h2m1 0h1m1 0h4m1 0h2m6 0h4m-33 1h1m3 0h1m1 0h6m2 0h3m4 0h8m3 0h1m-25 1h4m2 0h2m3 0h3m2 0h1m3 0h1m-29 1h7m1 0h1m2 0h1m1 0h1m4 0h1m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m-32 1h1m5 0h1m1 0h1m1 0h1m1 0h5m2 0h3m1 0h2m3 0h4m-32 1h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h3m1 0h5m2 0h1m-32 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h4m1 0h1m1 0h2m2 0h2m1 0h3m2 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m1 0h2m1 0h4m1 0h2m1 0h1m5 0h2m-31 1h1m5 0h1m1 0h3m2 0h3m1 0h1m1 0h1m1 0h2m3 0h2m1 0h2m-31 1h7m5 0h1m1 0h2m1 0h1m1 0h1m2 0h3m1 0h1m4 0h1"/></svg>
+</div>
+          <div class="qr-copy"><p class="kicker">Scan or copy</p><strong>Arweave address</strong><p>For permanent chapter storage. Send only AR on the Arweave network.</p></div>
+        </div>
+        <div class="address-box"><code>MG9zdawyHLfnk2cSAgeeC4UIxa3mftfnzmgW6LupKRw</code><button class="copy-btn" data-copy="MG9zdawyHLfnk2cSAgeeC4UIxa3mftfnzmgW6LupKRw"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
+        <div class="net-note"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>Use the Arweave network only. AR sent on another network cannot be recovered by Motto.</span></div>
+      </div>
+      <p class="side-note" style="margin-top:13px">Top up from an exchange or another wallet. A card on-ramp is not part of this mockup.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Send sheet -->
+<div class="sheet-layer" id="sheet-send" role="dialog" aria-modal="true" aria-labelledby="send-title">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><p class="kicker">Withdraw</p><h2 id="send-title">Send funds</h2><p>Signed by your local vault. No external wallet.</p></div>
+      <button class="sheet-close" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div id="send-edit">
+      <div class="asset-tabs" role="tablist" aria-label="Send asset">
+        <button class="asset-tab active" data-send-tab="sei" role="tab" aria-selected="true">Sei</button>
+        <button class="asset-tab" data-send-tab="ar" role="tab" aria-selected="false">Arweave</button>
+      </div>
+      <div class="asset-pane active" data-send-pane="sei" data-balance="18.4200" data-fee="0.0004" data-unit="SEI">
+        <div class="sheet-form">
+          <div class="field"><label>Recipient address <strong>Sei network</strong></label><input id="sei-recipient" value="0x9F051C819881fB4DB9e2c890E8D701D8Bc4844fb"></div>
+          <div class="field"><label>Amount <strong>Available 18.4200 SEI</strong></label><div class="amount-wrap"><input id="sei-amount" value="0.25" inputmode="decimal"><button class="max-btn" data-max="sei">MAX</button><span class="unit">SEI</span></div></div>
+          <div class="fee-line"><span>Network fee</span><strong>~0.0004 SEI</strong></div>
+          <div class="fee-line"><span>Remaining after send</span><strong id="sei-remaining">18.1696 SEI</strong></div>
+          <div class="warning-line"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>On-chain transfers cannot be reversed. Check the address and network.</span></div>
+        </div>
+      </div>
+      <div class="asset-pane" data-send-pane="ar" data-balance="5.5560" data-fee="0.0002" data-unit="AR">
+        <div class="sheet-form">
+          <div class="field"><label>Recipient address <strong>Arweave network</strong></label><input id="ar-recipient" value="MG9zdawyHLfnk2cSAgeeC4UIxa3mftfnzmgW6LupKRw"></div>
+          <div class="field"><label>Amount <strong>Available 5.5560 AR</strong></label><div class="amount-wrap"><input id="ar-amount" value="0.10" inputmode="decimal"><button class="max-btn" data-max="ar">MAX</button><span class="unit">AR</span></div></div>
+          <div class="fee-line"><span>Network fee</span><strong>~0.0002 AR</strong></div>
+          <div class="fee-line"><span>Remaining after send</span><strong id="ar-remaining">5.4558 AR</strong></div>
+          <div class="warning-line"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>Keep enough AR for manifests. On-chain transfers cannot be reversed.</span></div>
+        </div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn secondary" data-close>Cancel</button>
+        <button class="btn primary" id="review-send">Review send</button>
+      </div>
+      </div>
+      <div id="send-review" hidden>
+        <p class="kicker" style="margin-top:15px">Confirm</p>
+        <div class="review-card" id="review-card"></div>
+        <div class="sheet-actions">
+          <button class="btn secondary" id="back-edit">Back</button>
+          <button class="btn primary" id="confirm-send">Confirm send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Backup sheet -->
+<div class="sheet-layer" id="sheet-backup" role="dialog" aria-modal="true" aria-labelledby="backup-title">
+  <div class="sheet" style="max-width:430px">
+    <div class="sheet-head">
+      <div><p class="kicker">Vault</p><h2 id="backup-title">Back up your keys</h2><p>One encrypted file. One passphrase. Keep both separate.</p></div>
+      <button class="sheet-close" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="side-card" style="margin-top:0">
+        <p class="kicker">Backup contains</p>
+        <div class="reserve"><span>Sei publisher key</span><strong>1</strong></div>
+        <div class="reserve"><span>Arweave upload key</span><strong>1</strong></div>
+        <div class="reserve"><span>Encryption</span><strong>Argon2id</strong></div>
+      </div>
+      <div class="warning-line" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>This mockup does not export a real key. In the app, this opens a passphrase flow and saves an encrypted file.</span></div>
+      <div class="sheet-actions"><button class="btn secondary" data-close>Not now</button><button class="btn primary" data-toast="Backup flow — mockup only.">Set passphrase</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function toast(message) {
+  const element = $("#toast");
+  element.textContent = message;
+  element.classList.add("show");
+  clearTimeout(window.__toast);
+  window.__toast = setTimeout(() => element.classList.remove("show"), 2200);
+}
+
+function openSheet(name, asset) {
+  const layer = document.getElementById(`sheet-${name}`);
+  if (!layer) return;
+  if (asset) {
+    if (name === "receive") selectReceive(asset);
+    if (name === "send") selectSend(asset);
+  }
+  layer.classList.add("open");
+  document.body.style.overflow = "hidden";
+  $(".sheet-close", layer)?.focus();
+}
+function closeSheets() {
+  $$(".sheet-layer.open").forEach((layer) => layer.classList.remove("open"));
+  document.body.style.overflow = "";
+}
+function selectReceive(asset) {
+  $$("[data-receive-tab]").forEach((tab) => {
+    const active = tab.dataset.receiveTab === asset;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  $$("[data-receive-pane]").forEach((pane) => pane.classList.toggle("active", pane.dataset.receivePane === asset));
+}
+function selectSend(asset) {
+  $$("[data-send-tab]").forEach((tab) => {
+    const active = tab.dataset.sendTab === asset;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  $$("[data-send-pane]").forEach((pane) => pane.classList.toggle("active", pane.dataset.sendPane === asset));
+  $("#send-review").hidden = true;
+  $("#send-edit").hidden = false;
+}
+function activeSendPane() { return $(".asset-pane.active[data-send-pane]"); }
+function updateRemaining(id) {
+  const pane = document.querySelector(`[data-send-pane="${id}"]`);
+  if (!pane) return;
+  const balance = Number(pane.dataset.balance);
+  const fee = Number(pane.dataset.fee);
+  const input = $(`#${id}-amount`);
+  const value = Math.max(0, Math.min(Number(input.value || 0), balance - fee));
+  const remaining = Math.max(0, balance - value - fee);
+  $(`#${id}-remaining`).textContent = `${remaining.toFixed(4)} ${pane.dataset.unit}`;
+}
+function reviewSend() {
+  const pane = activeSendPane();
+  if (!pane) return;
+  const id = pane.dataset.sendPane;
+  const input = $(`#${id}-amount`);
+  const recipient = $(`#${id}-recipient`).value.trim();
+  const amount = Math.max(0, Math.min(Number(input.value || 0), Number(pane.dataset.balance) - Number(pane.dataset.fee)));
+  if (!recipient || !amount) { toast("Enter a recipient and amount."); return; }
+  input.value = amount.toFixed(4);
+  updateRemaining(id);
+  const unit = pane.dataset.unit;
+  $("#review-card").innerHTML = `
+    <div class="review-line"><span>Network</span><strong>${id === "sei" ? "Sei" : "Arweave"}</strong></div>
+    <div class="review-line"><span>To</span><strong>${recipient}</strong></div>
+    <div class="review-line"><span>Amount</span><strong>${amount.toFixed(4)} ${unit}</strong></div>
+    <div class="review-line"><span>Network fee</span><strong>~${pane.dataset.fee} ${unit}</strong></div>
+    <div class="review-line"><span>Remaining</span><strong>${$(`#${id}-remaining`).textContent}</strong></div>`;
+  $("#send-edit").hidden = true;
+  $("#send-review").hidden = false;
+}
+document.addEventListener("click", (event) => {
+  const opener = event.target.closest("[data-sheet]");
+  if (opener) { openSheet(opener.dataset.sheet, opener.dataset.asset); return; }
+  if (event.target.closest("[data-close]")) { closeSheets(); return; }
+  if (event.target.classList.contains("sheet-layer")) { closeSheets(); return; }
+  const copy = event.target.closest("[data-copy]");
+  if (copy) {
+    navigator.clipboard?.writeText(copy.dataset.copy).then(() => toast("Address copied.")).catch(() => toast("Copy unavailable in this mockup."));
+    return;
+  }
+  const receiveTab = event.target.closest("[data-receive-tab]");
+  if (receiveTab) { selectReceive(receiveTab.dataset.receiveTab); return; }
+  const sendTab = event.target.closest("[data-send-tab]");
+  if (sendTab) { selectSend(sendTab.dataset.sendTab); return; }
+  const max = event.target.closest("[data-max]");
+  if (max) {
+    const pane = document.querySelector(`[data-send-pane="${max.dataset.max}"]`);
+    const value = Math.max(0, Number(pane.dataset.balance) - Number(pane.dataset.fee));
+    $(`#${max.dataset.max}-amount`).value = value.toFixed(4);
+    updateRemaining(max.dataset.max);
+    return;
+  }
+  if (event.target.closest("[data-toast]")) { toast(event.target.closest("[data-toast]").dataset.toast); return; }
+  const filter = event.target.closest("[data-filter]");
+  if (filter) {
+    $$(".filter").forEach((button) => button.classList.toggle("active", button === filter));
+    const value = filter.dataset.filter;
+    let visible = 0;
+    $$("#activity .ledger-row[data-network]").forEach((row) => {
+      const show = value === "all" || row.dataset.network === value;
+      row.style.display = show ? "" : "none";
+      if (show) visible += 1;
+    });
+    $("#empty-filter").style.display = visible ? "none" : "block";
+  }
+});
+$("#review-send").addEventListener("click", reviewSend);
+$("#back-edit").addEventListener("click", () => { $("#send-review").hidden = true; $("#send-edit").hidden = false; });
+$("#confirm-send").addEventListener("click", () => { closeSheets(); toast("Mockup only — no transaction was sent."); });
+["sei", "ar"].forEach((id) => {
+  const input = $(`#${id}-amount`);
+  if (input) input.addEventListener("input", () => updateRemaining(id));
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeSheets(); });
+updateRemaining("sei");
+updateRemaining("ar");
+</script>
+</body>
+</html>
