@@ -487,3 +487,27 @@ body.reading .reader-end { margin-bottom: 18px; }
 @media (max-width: 899px) {
   body.reading .app-view { padding-bottom: 24px; }
 }
+
+
+.home-loading-state { display: block; }
+.home-loading {
+  min-height: calc(100dvh - 170px);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 13px;
+  color: var(--muted);
+}
+.home-loading p { margin: 0; font-size: 11px; }
+.home-loader {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: home-loader-spin .8s linear infinite;
+}
+@keyframes home-loader-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-loader { animation: none; border-top-color: var(--line); border-left-color: var(--ink); }
+}

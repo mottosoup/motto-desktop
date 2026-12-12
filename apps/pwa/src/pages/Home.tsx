@@ -37,6 +37,17 @@ export function Home() {
 
   if (!publisher || follows.length === 0) return <Welcome />;
 
+  if (catalog.isLoading) {
+    return (
+      <section className="screen home-loading-state" aria-busy="true">
+        <div className="home-loading" role="status" aria-live="polite">
+          <span className="home-loader" aria-hidden="true" />
+          <p>Loading publisher…</p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="screen home">
       <div className="home-main">
@@ -93,7 +104,6 @@ export function Home() {
         </div>
       ) : null}
 
-      {catalog.isLoading ? <p className="muted small">Reading Sei…</p> : null}
       {catalog.error ? <div className="notice danger"><Icon name="warning" /><span>Could not load this publisher’s catalog.</span></div> : null}
       {!catalog.isLoading && chapters.length === 0 ? (
         <div className="empty-state">
