@@ -8,6 +8,7 @@ import { loadLibrary } from "./library.js";
 import { useNativeCatalog } from "./catalog.js";
 import { formatEther, type Hex } from "viem";
 import { WalletPage } from "./WalletPage.js";
+import { NativeLoading } from "./NativeLoading.js";
 
 type Tab = "reader" | "publisher" | "wallet" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
@@ -274,7 +275,7 @@ export function App() {
                   </div>
                 </div>
                 <div className="native-section-head"><h2>{publisherAddress ? "Publisher catalog" : "On this device"}</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
-                {catalog.isLoading ? <p className="native-empty">Reading Sei through Tor…</p> : null}
+                {catalog.isLoading ? <NativeLoading compact label="Reading the publisher…" /> : null}
                 {catalog.error ? <p className="native-error">Could not load this publisher.</p> : null}
                 {catalog.data && catalog.data.length > 0 ? (
                   <div className="native-grid">

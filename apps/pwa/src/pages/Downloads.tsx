@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
+import { LoadingScreen } from "../components/LoadingScreen.js";
 import { loadDownloads, removeDownload, type DownloadRecord } from "../downloads.js";
 
 export function DownloadsPage() {
@@ -17,6 +18,8 @@ export function DownloadsPage() {
     void refresh();
   }, []);
 
+  if (loading) return <LoadingScreen label="Loading downloads…" />;
+
   return (
     <section className="screen">
       <div className="topbar">
@@ -24,8 +27,7 @@ export function DownloadsPage() {
         <div className="topfill" />
       </div>
       <p className="screen-sub">Read offline. Removing a download never removes your entitlement.</p>
-      {loading ? <p className="muted small">Reading device storage…</p> : null}
-      {!loading && items.length === 0 ? (
+      {items.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon"><Icon name="download" /></div>
           <h2>No downloads.</h2>

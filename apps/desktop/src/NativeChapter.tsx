@@ -22,6 +22,7 @@ import { loadKey, saveKey } from "./keystore.js";
 import { saveLibraryItem } from "./library.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { addActivity } from "./activity.js";
+import { NativeLoading } from "./NativeLoading.js";
 
 type Chapter = {
   publisher: `0x${string}`;
@@ -239,10 +240,26 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
     );
   }
 
+  if (chapterQuery.isLoading || manifestQuery.isLoading) {
+    return (
+      <section className="chapter">
+        <button className="back" onClick={onBack}>← Back to reader</button>
+        <NativeLoading label="Reading chapter…" />
+      </section>
+    );
+  }
+  if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl && !error) {
+    return (
+      <section className="chapter">
+        <button className="back" onClick={onBack}>← Back to reader</button>
+        <NativeLoading label="Loading chapter content…" />
+      </section>
+    );
+  }
+
   return (
     <section className="chapter">
       <button className="back" onClick={onBack}>← Back to reader</button>
-      {chapterQuery.isLoading ? <p>Reading Sei…</p> : null}
       {chapterQuery.error ? <p className="error">{chapterQuery.error.message}</p> : null}
       {chapter && !chapter.exists ? <p className="error">Chapter not found on this network.</p> : null}
       {manifest ? (
@@ -266,9 +283,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
               </button>
               {buying || purchase?.released ? <small>Key release can take a few moments.</small> : null}
             </div>
-          ) : (
-            <p>Loading free chapter…</p>
-          )}
+          ) : null}
           <p className="fine">
             Reader traffic and wallet signing stay on this device and use the configured Tor proxy.
           </p>

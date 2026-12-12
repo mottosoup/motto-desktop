@@ -258,3 +258,11 @@ button,input,textarea,select { font:inherit; }
   .nw-overlay { align-items: flex-end; padding: 0; }
   .nw-sheet { width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; border-bottom: 0; }
 }
+
+.native-loading { min-height: 280px; display: flex; align-items: center; justify-content: center; gap: 11px; color: var(--muted); font-size: 11px; }
+.native-loading.compact { min-height: 96px; }
+.native-spinner { width: 30px; height: 30px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: native-spinner .8s linear infinite; }
+@keyframes native-spinner { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .native-spinner { animation: none; border-top-color: var(--line); border-left-color: var(--ink); }
+}

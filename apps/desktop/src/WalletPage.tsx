@@ -11,6 +11,7 @@ import { fetchBalance } from "./arweave.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { sendArweave } from "./publisher.js";
 import { sei } from "./wallet.js";
+import { NativeLoading } from "./NativeLoading.js";
 
 type Asset = "SEI" | "AR";
 type Sheet = "receive" | "send" | "backup" | null;
@@ -238,7 +239,7 @@ export function WalletPage() {
   }
 
   if (!wallet.booted) {
-    return <div className="nw-gate"><p className="native-empty">Opening wallet…</p></div>;
+    return <div className="nw-gate"><NativeLoading label="Opening wallet…" /></div>;
   }
 
   if (!wallet.record) {
@@ -313,20 +314,28 @@ export function WalletPage() {
     <section className="nw">
       <div className="nw-balances">
         <article className="nw-balance sei">
-          <p className="nw-amount">{amount(seiValue)}<span>SEI</span></p>
-          <p>Readers pay for paid chapters. Publishing one costs a tiny fee.</p>
-          <div className="nw-actions">
-            <button onClick={() => open("receive", "SEI")}>Receive</button>
-            <button onClick={() => open("send", "SEI")}>Send</button>
-          </div>
+          {seiBalance.isLoading ? <NativeLoading compact label="Reading SEI balance…" /> : (
+            <>
+              <p className="nw-amount">{amount(seiValue)}<span>SEI</span></p>
+              <p>Readers pay for paid chapters. Publishing one costs a tiny fee.</p>
+              <div className="nw-actions">
+                <button onClick={() => open("receive", "SEI")}>Receive</button>
+                <button onClick={() => open("send", "SEI")}>Send</button>
+              </div>
+            </>
+          )}
         </article>
         <article className="nw-balance ar">
-          <p className="nw-amount">{amount(arValue)}<span>AR</span></p>
-          <p>Pays for your comic files when you publish.</p>
-          <div className="nw-actions">
-            <button onClick={() => open("receive", "AR")}>Receive</button>
-            <button onClick={() => open("send", "AR")}>Send</button>
-          </div>
+          {arBalance.isLoading ? <NativeLoading compact label="Reading AR balance…" /> : (
+            <>
+              <p className="nw-amount">{amount(arValue)}<span>AR</span></p>
+              <p>Pays for your comic files when you publish.</p>
+              <div className="nw-actions">
+                <button onClick={() => open("receive", "AR")}>Receive</button>
+                <button onClick={() => open("send", "AR")}>Send</button>
+              </div>
+            </>
+          )}
         </article>
       </div>
 

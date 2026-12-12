@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { formatEther } from "viem";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
+import { LoadingScreen } from "../components/LoadingScreen.js";
 import { usePublisherCatalog } from "../catalog.js";
 import {
   currentPublisher,
@@ -37,16 +38,7 @@ export function Home() {
 
   if (!publisher || follows.length === 0) return <Welcome />;
 
-  if (catalog.isLoading) {
-    return (
-      <section className="screen home-loading-state" aria-busy="true">
-        <div className="home-loading" role="status" aria-live="polite">
-          <span className="home-loader" aria-hidden="true" />
-          <p>Loading publisher…</p>
-        </div>
-      </section>
-    );
-  }
+  if (catalog.isLoading) return <LoadingScreen label="Loading publisher…" />;
 
   return (
     <section className="screen home">

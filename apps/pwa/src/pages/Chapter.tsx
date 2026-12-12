@@ -20,6 +20,7 @@ import {
 import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "../arweave.js";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
+import { LoadingScreen } from "../components/LoadingScreen.js";
 import { WalletButton } from "../components/WalletButton.js";
 import { hasMarket, marketAddress, sei } from "../config.js";
 import { getDownload, saveDownload } from "../downloads.js";
@@ -305,6 +306,13 @@ export function ChapterPage() {
     );
   }
 
+  if (chapterQuery.isLoading || manifestQuery.isLoading) {
+    return <LoadingScreen label="Reading chapter…" />;
+  }
+  if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl && !error) {
+    return <LoadingScreen label="Loading chapter content…" />;
+  }
+
   const paid = manifest?.type === "motto.chapter.paid";
   const pending = Boolean(paid && purchase?.exists && !purchase.released && !purchase.refunded);
   const released = Boolean(paid && purchase?.released);
@@ -326,7 +334,6 @@ export function ChapterPage() {
         </button>
       </div>
 
-      {chapterQuery.isLoading || manifestQuery.isLoading ? <p className="muted small">Reading Sei and the manifest…</p> : null}
       {chapterQuery.error ? <div className="notice danger"><Icon name="warning" /><span>{chapterQuery.error.message}</span></div> : null}
       {manifestQuery.error ? <div className="notice danger"><Icon name="warning" /><span>{manifestQuery.error.message}</span></div> : null}
       {chapter && !chapter.exists ? <div className="notice danger"><Icon name="warning" /><span>Chapter not found on this network.</span></div> : null}
@@ -397,9 +404,7 @@ export function ChapterPage() {
                 </div>
               </>
             )
-          ) : (
-            <p className="muted small">Loading chapter…</p>
-          )}
+          ) : null}
 
           </div>
           <aside className="chapter-side">

@@ -20,6 +20,7 @@ import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { Offers } from "./Offers.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { addActivity } from "./activity.js";
+import { NativeLoading } from "./NativeLoading.js";
 
 function signerFor(address: `0x${string}`, walletClient: WalletClient, account: PrivateKeyAccount): LocalAccount {
   return {
@@ -45,11 +46,16 @@ export function Publisher() {
   const [error, setError] = useState("");
   const [published, setPublished] = useState<{ chapterId: Hex; manifestTxId: string } | null>(null);
   const [stories, setStories] = useState<Array<{ id: Hex; index: number; free: boolean; price: bigint }>>([]);
+  const [storiesLoading, setStoriesLoading] = useState(false);
 
   useEffect(() => {
-    if (!publicClient || !address || !hasMarket || !marketAddress) return;
+    if (!publicClient || !address || !hasMarket || !marketAddress) {
+      setStoriesLoading(false);
+      return;
+    }
     const market = marketAddress;
     let active = true;
+    setStoriesLoading(true);
     void (async () => {
       const ids = (await publicClient.readContract({
         address: market,
@@ -69,7 +75,7 @@ export function Publisher() {
         }),
       );
       if (active) setStories(rows.filter((row): row is NonNullable<typeof row> => Boolean(row)).sort((a, b) => a.index - b.index));
-    })().catch(() => undefined);
+    })().catch(() => undefined).finally(() => { if (active) setStoriesLoading(false); });
     return () => { active = false; };
   }, [address, publicClient, published]);
 
@@ -239,15 +245,16 @@ export function Publisher() {
       </div>
 
       <div className="pub-stories">
-        <div className="pub-stories-head"><h3>Your stories</h3><span>{stories.length} published</span></div>
-        {stories.length === 0 ? <p className="fine">No chapters published from this wallet yet.</p> : null}
-        {stories.map((story) => (
+        <div className="pub-stories-head"><h3>Your stories</h3>{!storiesLoading ? <span>{stories.length} published</span> : null}</div>
+        {storiesLoading ? <NativeLoading compact label="Reading your chapters…" /> : null}
+        {!storiesLoading && stories.length === 0 ? <p className="fine">No chapters published from this wallet yet.</p> : null}
+        {!storiesLoading ? stories.map((story) => (
           <div className="pub-story-row" key={story.id}>
             <span className="pub-story-num">{story.index}</span>
             <div><strong>Chapter {story.index}</strong><small>{story.free ? "Free" : `${formatEther(story.price)} SEI`}</small></div>
             <code>{story.id.slice(0, 10)}…</code>
           </div>
-        ))}
+        )) : null}
       </div>
 
       <div className="pub-grid">

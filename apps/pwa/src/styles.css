@@ -489,25 +489,25 @@ body.reading .reader-end { margin-bottom: 18px; }
 }
 
 
-.home-loading-state { display: block; }
-.home-loading {
+.loading-screen { display: block; }
+.loading-state {
   min-height: calc(100dvh - 170px);
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 13px;
+  gap: 14px;
   color: var(--muted);
 }
-.home-loading p { margin: 0; font-size: 11px; }
-.home-loader {
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--line);
+.loading-state p { margin: 0; font-size: 13px; }
+.loader {
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--line);
   border-top-color: var(--ink);
   border-radius: 50%;
-  animation: home-loader-spin .8s linear infinite;
+  animation: loader-spin .8s linear infinite;
 }
-@keyframes home-loader-spin { to { transform: rotate(360deg); } }
+@keyframes loader-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .home-loader { animation: none; border-top-color: var(--line); border-left-color: var(--ink); }
+  .loader { animation: none; border-top-color: var(--line); border-left-color: var(--ink); }
 }

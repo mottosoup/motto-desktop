@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { formatEther, type Address } from "viem";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
+import { LoadingScreen } from "../components/LoadingScreen.js";
 import { usePublisherCatalog } from "../catalog.js";
 import {
   followPublisher,
@@ -20,6 +21,7 @@ export function PublisherPage() {
   const chapters = catalog.data ?? [];
 
   if (!address || !profile) return <p className="error">Invalid publisher link.</p>;
+  if (catalog.isLoading) return <LoadingScreen label="Loading publisher catalog…" />;
 
   return (
     <section className="screen">
@@ -60,7 +62,6 @@ export function PublisherPage() {
         <span>Following changes your local list only. It never locks or unlocks a chapter.</span>
       </div>
       <div className="section-title"><h2>Catalog</h2><span className="chip outline">{chapters.length}</span></div>
-      {catalog.isLoading ? <p className="muted small">Reading Sei…</p> : null}
       {!catalog.isLoading && chapters.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon"><Icon name="book" /></div>
