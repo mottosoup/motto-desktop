@@ -13,6 +13,7 @@ import { bytesToHex, parseEther, type Hex } from "viem";
 import { arweaveIdFromBytes32, fetchJson } from "./arweave.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { useNativeWallet } from "./native-wallet.js";
+import { ActionOverlay } from "./ActionOverlay.js";
 
 type Application = {
   agent: `0x${string}`;
@@ -31,6 +32,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
   const [applications, setApplications] = useState<Application[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
 
   useEffect(() => {
     if (initialChapterId) setChapterId(initialChapterId);
@@ -47,6 +49,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     const expiry = BigInt(Math.floor(Date.now() / 1000) + Number(minutes) * 60);
     const id = bytesToHex(randomBytes(32));
     setStatus("Opening agent offer…");
+    setBusy("Opening agent offer…");
     try {
       const hash = await walletClient.writeContract({
         address: marketAddress,
@@ -63,6 +66,8 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     } catch (cause) {
       setStatus("");
       setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy("");
     }
   }
 
@@ -70,6 +75,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     setError("");
     if (!offerId || !publicClient) return;
     setStatus("Loading applications…");
+    setBusy("Loading applications…");
     try {
       const latest = await publicClient.getBlockNumber();
       const logs = await publicClient.getContractEvents({
@@ -105,12 +111,15 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     } catch (cause) {
       setStatus("");
       setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy("");
     }
   }
 
   async function useApplications() {
     if (!publicClient) return;
     setStatus("Scoring applications…");
+    setBusy("Scoring applications…");
     try {
       const latest = await publicClient.getBlockNumber();
       const fromBlock = latest > 100_000n ? latest - 100_000n : 0n;
@@ -153,6 +162,8 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     } catch (cause) {
       setStatus("");
       setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy("");
     }
   }
 
@@ -201,6 +212,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
       ))}
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="error">{error}</p> : null}
+      {busy ? <ActionOverlay title="Agent offer" message={busy} /> : null}
     </section>
   );
 }

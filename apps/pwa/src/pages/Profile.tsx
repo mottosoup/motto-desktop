@@ -4,6 +4,7 @@ import { useAccount, usePublicClient } from "wagmi";
 import { mottoMarketAbi } from "@motto/protocol";
 import { Icon } from "../components/Icon.js";
 import { WalletButton } from "../components/WalletButton.js";
+import { ActionOverlay } from "../components/ActionOverlay.js";
 import { fetchCatalog } from "../catalog.js";
 import { hasMarket, marketAddress, sei } from "../config.js";
 import { saveLibraryItem } from "../library.js";
@@ -109,6 +110,7 @@ export function ProfilePage() {
         <span><b>Motto never asks for your seed phrase.</b> Connect the wallet you used to buy.</span>
       </div>
       <p className="fine">The Reader PWA uses ordinary HTTPS. It is not a privacy client.</p>
+      {restoring ? <ActionOverlay title="Restoring purchases" message={restoreStatus || "Checking your wallet on Sei…"} /> : null}
     </section>
   );
 }

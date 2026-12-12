@@ -12,6 +12,7 @@ import { useNativeWallet } from "./native-wallet.js";
 import { sendArweave } from "./publisher.js";
 import { sei } from "./wallet.js";
 import { NativeLoading } from "./NativeLoading.js";
+import { ActionOverlay } from "./ActionOverlay.js";
 
 type Asset = "SEI" | "AR";
 type Sheet = "receive" | "send" | "backup" | null;
@@ -416,6 +417,7 @@ export function WalletPage() {
         </div>
       ) : null}
 
+      {sending ? <ActionOverlay title={`Sending ${asset}`} message={asset === "SEI" ? "Waiting for Sei confirmation…" : "Waiting for Arweave confirmation…"} /> : null}
       {notice ? <div className="nw-toast">{notice}</div> : null}
     </section>
   );

@@ -21,6 +21,7 @@ import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "../arweave.js";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
 import { LoadingScreen } from "../components/LoadingScreen.js";
+import { ActionOverlay } from "../components/ActionOverlay.js";
 import { WalletButton } from "../components/WalletButton.js";
 import { hasMarket, marketAddress, sei } from "../config.js";
 import { getDownload, saveDownload } from "../downloads.js";
@@ -463,6 +464,7 @@ export function ChapterPage() {
           </div>
         </div>
       ) : null}
+      {buying ? <ActionOverlay title="Purchasing chapter" message={status || "Waiting for your wallet…"} /> : null}
     </section>
   );
 }

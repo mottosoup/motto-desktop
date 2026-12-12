@@ -9,6 +9,8 @@ import { useNativeCatalog } from "./catalog.js";
 import { formatEther, type Hex } from "viem";
 import { WalletPage } from "./WalletPage.js";
 import { NativeLoading } from "./NativeLoading.js";
+import { PublishOverlay } from "./PublishOverlay.js";
+import { usePublishJobs } from "./publish-jobs.js";
 
 type Tab = "reader" | "publisher" | "wallet" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
@@ -49,6 +51,8 @@ export function App() {
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
   const [downloaded, setDownloaded] = useState("");
+  const { jobs, requestPublisherChapters } = usePublishJobs();
+  const activePublish = jobs.find((job) => job.stage !== "done");
 
   async function refreshAgentStatus() {
     try {
@@ -92,6 +96,12 @@ export function App() {
   useEffect(() => {
     void refreshAgentStatus();
     void checkTor();
+  }, []);
+
+  useEffect(() => {
+    const showPublisher = () => setTab("publisher");
+    window.addEventListener("motto:show-publisher", showPublisher);
+    return () => window.removeEventListener("motto:show-publisher", showPublisher);
   }, []);
 
   function update(key: keyof DesktopSettings, value: string) {
@@ -187,8 +197,8 @@ export function App() {
   }
 
   const titles: Record<Tab, { title: string; copy: string }> = {
-    reader: { title: "Reader", copy: "Open a publisher link or chapter ID. All Sei and Arweave reads use Tor." },
-    publisher: { title: "Publisher", copy: "Publish directly. No store, tenant, or approval queue." },
+    reader: { title: "Reader", copy: "Open a publisher link or chapter ID." },
+    publisher: { title: "Publisher", copy: "Publish directly to Sei." },
     agent: { title: "Public agent", copy: "Accept chapters from publishers and release keys when they sell." },
     wallet: { title: "Wallet", copy: "AR pays for publishing. SEI is only for paid chapters." },
     library: { title: "Library", copy: "Entitlements live on Sei. This list is stored on this device." },
@@ -203,7 +213,6 @@ export function App() {
     <div className="native-shell">
       <aside className="native-rail">
         <div className="native-brand"><AtlasIcon name="book" /><span>motto</span></div>
-        <p className="native-kicker">Native</p>
         <nav className="native-nav" aria-label="Main navigation">
           {([
             ["reader", "Reader", "home"],
@@ -219,12 +228,14 @@ export function App() {
             </button>
           ))}
         </nav>
+        {activePublish ? (
+          <button className="native-publish-pill" onClick={() => { requestPublisherChapters(); setTab("publisher"); }}>
+            <span className="dot" />
+            {activePublish.stage === "error" ? "Publishing stopped" : activePublish.stage === "paused" ? "Publishing paused" : `Publishing Chapter ${activePublish.chapterIndex}`}
+          </button>
+        ) : null}
         <div className="native-rail-spacer" />
-        <div className={`native-tor ${tor?.IsTor ? "good" : ""}`}>
-          <span className="dot" />
-          <span>{tor?.IsTor ? "Tor verified" : "Tor not verified"}</span>
-        </div>
-        <p className="native-foot">Sei + Arweave through Tor. Keys stay in this app.</p>
+
       </aside>
 
       <main className="native-main">
@@ -234,12 +245,7 @@ export function App() {
             <h1>{current.title}</h1>
             <p>{current.copy}</p>
           </div>
-          {tab !== "wallet" ? (
-            <div className="native-head-status">
-              {chain ? <span className="native-chip">Chain {chain.chain_id}</span> : null}
-              {tor?.IsTor ? <span className="native-chip good">Tor {tor.IP}</span> : <span className="native-chip">Tor not verified</span>}
-            </div>
-          ) : null}
+
         </header>
 
         <div className="native-content">
@@ -388,8 +394,9 @@ export function App() {
             </section>
           ) : null}
         </div>
-        <footer className="native-footer">Pre-alpha. No mainnet until the contract audit. Wallet keys are encrypted on this device.</footer>
+
       </main>
+      <PublishOverlay />
     </div>
   );
 

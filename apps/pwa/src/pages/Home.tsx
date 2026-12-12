@@ -7,7 +7,6 @@ import { LoadingScreen } from "../components/LoadingScreen.js";
 import { usePublisherCatalog } from "../catalog.js";
 import {
   currentPublisher,
-  demoPublisher,
   loadFollows,
   setCurrentPublisher,
   type PublisherProfile,
@@ -132,9 +131,6 @@ export function Home() {
         </div>
       ) : null}
 
-      {demoPublisher && publisher.address === demoPublisher.address ? (
-        <p className="fine">Hosted demo on Sei testnet. No mainnet, no real-money use.</p>
-      ) : null}
       </div>
       <aside className="home-rail">
         <div className="publisher-mini">

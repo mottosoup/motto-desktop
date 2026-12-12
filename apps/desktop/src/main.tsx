@@ -5,6 +5,7 @@ import { WagmiProvider } from "wagmi";
 import { App } from "./App.js";
 import { config } from "./wallet.js";
 import { NativeWalletProvider } from "./native-wallet.js";
+import { PublishJobsProvider } from "./publish-jobs.js";
 import "./styles.css";
 
 const queryClient = new QueryClient();
@@ -14,7 +15,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <NativeWalletProvider>
-          <App />
+          <PublishJobsProvider>
+            <App />
+          </PublishJobsProvider>
         </NativeWalletProvider>
       </QueryClientProvider>
     </WagmiProvider>

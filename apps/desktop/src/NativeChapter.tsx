@@ -23,6 +23,7 @@ import { saveLibraryItem } from "./library.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { addActivity } from "./activity.js";
 import { NativeLoading } from "./NativeLoading.js";
+import { ActionOverlay } from "./ActionOverlay.js";
 
 type Chapter = {
   publisher: `0x${string}`;
@@ -289,6 +290,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
           </p>
         </>
       ) : null}
+      {buying ? <ActionOverlay title="Buying chapter" message={status || "Waiting for Sei confirmation…"} /> : null}
     </section>
   );
 }
