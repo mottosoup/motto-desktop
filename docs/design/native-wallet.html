@@ -336,14 +336,14 @@ svg { display: block; }
     </nav>
     <div class="rail-gap"></div>
     <div class="rail-vault">
-      <div class="row"><span class="dot"></span>Local vault unlocked</div>
-      <p>Sei + Arweave keys stay on this device.</p>
+      <div class="row"><span class="dot"></span>Wallet ready</div>
+      <p>AR pays for your files. SEI is for paid chapters.</p>
     </div>
     <div class="rail-wallet">
       <p class="rail-kicker">Account</p>
-      <button class="rail-chip"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:#39815f"></span>publisher.local</button>
+      <button class="rail-chip"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:#39815f"></span>Publisher wallet</button>
     </div>
-    <p class="rail-note">No WalletConnect for publishing. Your keys never leave this device.</p>
+    <p class="rail-note">One wallet. AR pays for publishing; SEI is for paid chapters — reader payments and a tiny publish fee.</p>
   </aside>
 
   <main class="main">
@@ -352,18 +352,18 @@ svg { display: block; }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3.2-1.5 5.6-1.5 8 0v14c-2.4-1.5-4.8-1.5-8 0v-14Z"/><path d="M20 5.5c-3.2-1.5-5.6-1.5-8 0v14c2.4-1.5 4.8-1.5 8 0v-14Z"/></svg>
         <span>motto</span>
       </div>
-      <span class="chip good"><span class="dot"></span>Vault unlocked</span>
+      <span class="chip good"><span class="dot"></span>Wallet ready</span>
     </header>
 
     <div class="top">
       <div>
         <p class="kicker">Publishing account</p>
-        <h1>Two ledgers.<br><em>One vault.</em></h1>
-        <p class="top-sub">Sei settles your chapters. Arweave keeps them. Both keys live in this app — no external wallet prompts.</p>
+        <h1>Two ledgers.<br><em>One wallet.</em></h1>
+        <p class="top-sub">AR pays for publishing your comics. Readers use SEI to pay for paid chapters; publishers pay only a tiny fee.</p>
       </div>
       <div class="top-tools">
-        <span class="chip dark"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Local signer</span>
-        <span class="chip">No WalletConnect</span>
+        <span class="chip dark"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Wallet</span>
+        <span class="chip">AR + SEI</span>
       </div>
     </div>
 
@@ -375,25 +375,25 @@ svg { display: block; }
     <section aria-label="Balances" class="ledger-shell">
       <article class="ledger-card sei">
         <div class="ledger-head">
-          <div class="ledger-label"><span class="mark">S</span>Sei · settlement</div>
-          <span class="ledger-note">Gas + purchases</span>
+          <div class="ledger-label"><span class="mark">S</span>Sei · paid chapters</div>
+          <span class="ledger-note">Reader payments</span>
         </div>
         <p class="balance">18.4200<span class="unit">SEI</span></p>
-        <p class="balance-sub">Ready for publishing and reader purchases.</p>
+        <p class="balance-sub">Readers pay for paid chapters here. Publishing one costs a tiny fee.</p>
         <div class="ledger-actions">
           <button class="btn secondary small" data-sheet="receive" data-asset="sei">Receive</button>
           <button class="btn secondary small" data-sheet="send" data-asset="sei">Send</button>
         </div>
         <div class="ledger-address"><span>0x2897…58dc</span><button class="copy-mini" data-copy="0x28972972eA7c8d436F2B522CE50819Cd523958Dc" aria-label="Copy Sei address"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
       </article>
-      <div class="ledger-seam" aria-hidden="true"><span>ONE VAULT</span></div>
+      <div class="ledger-seam" aria-hidden="true"><span>ONE WALLET</span></div>
       <article class="ledger-card ar">
         <div class="ledger-head">
-          <div class="ledger-label"><span class="mark">A</span>Arweave · permanence</div>
-          <span class="ledger-note">Upload budget</span>
+          <div class="ledger-label"><span class="mark">A</span>Arweave · publishing</div>
+          <span class="ledger-note">Publishing cost</span>
         </div>
         <p class="balance">5.5560<span class="unit">AR</span></p>
-        <p class="balance-sub">≈ 528 MB of permanent storage.</p>
+        <p class="balance-sub">AR pays for your comic files when you publish.</p>
         <div class="ledger-actions">
           <button class="btn secondary small" data-sheet="receive" data-asset="ar">Receive</button>
           <button class="btn secondary small" data-sheet="send" data-asset="ar">Send</button>
@@ -419,7 +419,7 @@ svg { display: block; }
       <div class="ledger-row head"><span>Date</span><span>Entry</span><span>Network</span><span style="text-align:right">Amount</span></div>
       <div class="ledger-row" data-network="sei">
         <span class="ledger-date">DEC 12</span>
-        <div class="ledger-name"><strong>Chapter 03 published</strong><small>Sei gas · The Signal</small></div>
+        <div class="ledger-name"><strong>Chapter 03 published</strong><small>Paid chapter fee · The Signal</small></div>
         <span class="network sei">SEI</span>
         <div class="amount">−0.0041<small>SEI</small></div>
       </div>
@@ -462,36 +462,36 @@ svg { display: block; }
 
   <aside class="right">
     <div class="vault-card">
-      <div class="vault-top"><p class="kicker">Your vault</p><span class="vault-lock"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span></div>
-      <h3>Unlocked for this session.</h3>
-      <p>Sei and Arweave keys are encrypted on this device. They never go to a Motto server.</p>
+      <div class="vault-top"><p class="kicker">Your wallet</p><span class="vault-lock"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span></div>
+      <h3>Ready to publish.</h3>
+      <p>AR pays for your comic files. SEI is for paid chapters: reader payments and a tiny publish fee.</p>
       <div class="vault-status"><span class="dot"></span>Last backup: 6 days ago</div>
       <div class="vault-actions">
-        <button class="btn primary" data-sheet="backup">Back up vault</button>
-        <button class="btn secondary" data-toast="Vault locked — mockup only.">Lock</button>
+        <button class="btn primary" data-sheet="backup">Back up wallet</button>
+        <button class="btn secondary" data-toast="Wallet locked — mockup only.">Lock</button>
       </div>
     </div>
 
     <div class="side-card">
       <p class="kicker">Reserve</p>
-      <div class="reserve"><span>Sei gas floor</span><strong>0.50 SEI</strong></div>
-      <div class="reserve"><span>Manifest reserve</span><strong>0.20 AR</strong></div>
+      <div class="reserve"><span>Sei fee reserve</span><strong>0.50 SEI</strong></div>
+      <div class="reserve"><span>Publishing reserve</span><strong>0.20 AR</strong></div>
       <div class="reserve"><span>Publishing runway</span><strong>~77 ch.</strong></div>
-      <p style="margin-top:9px">Reserves are a local warning, not a lock. You can still spend below them.</p>
+      <p style="margin-top:9px">Reserves are a warning, not a lock. You can still spend below them.</p>
     </div>
 
     <div class="side-card">
       <p class="kicker">Next step</p>
-      <h4>Back up before you fund.</h4>
-      <p>Export an encrypted vault file and keep it somewhere separate from this device.</p>
-      <button class="btn secondary small" style="margin-top:10px" data-sheet="backup">Export encrypted backup</button>
+      <h4>Back up before you add funds.</h4>
+      <p>Export an encrypted wallet file and keep it somewhere separate from this device.</p>
+      <button class="btn secondary small" style="margin-top:10px" data-sheet="backup">Export wallet backup</button>
     </div>
 
     <div class="backup-warning">
       <svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
-      <span>If you lose this device without a backup, Motto cannot recover your keys.</span>
+      <span>If you lose access without a backup, Motto cannot recover your wallet.</span>
     </div>
-    <p class="side-note"><strong>Local signer.</strong> Publishing signs both ledgers inside this app. No WalletConnect session, no external wallet prompts.</p>
+    <p class="side-note"><strong>One wallet.</strong> AR pays for publishing. SEI is for paid chapters.</p>
   </aside>
 </div>
 
@@ -512,7 +512,7 @@ svg { display: block; }
           <div class="qr" aria-label="QR code for Sei address">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" class="segno" preserveAspectRatio="xMidYMid meet"><path fill="#fffdf8" d="M0 0h29v29h-29z"/><path class="qrline" stroke="#24202b" d="M0 0.5h7m2 0h1m2 0h2m2 0h2m2 0h1m1 0h7m-29 1h1m5 0h1m1 0h1m2 0h3m8 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m2 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h2m1 0h2m5 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h2m3 0h3m3 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h2m2 0h1m1 0h1m1 0h1m1 0h2m-20 1h1m5 0h1m1 0h1m1 0h1m1 0h2m1 0h4m1 0h3m2 0h3m-28 1h1m3 0h1m2 0h1m1 0h1m2 0h1m2 0h2m2 0h3m2 0h1m2 0h1m-27 1h1m1 0h5m2 0h2m2 0h2m1 0h2m4 0h2m2 0h1m-28 1h4m1 0h1m3 0h3m2 0h1m1 0h1m1 0h5m1 0h1m3 0h1m-28 1h1m1 0h1m1 0h2m1 0h2m1 0h1m2 0h4m1 0h2m1 0h3m2 0h2m-29 1h1m1 0h2m1 0h1m1 0h1m2 0h1m2 0h4m1 0h1m1 0h1m1 0h3m1 0h3m-27 1h3m1 0h1m8 0h4m2 0h1m1 0h3m1 0h1m-28 1h1m1 0h1m8 0h1m2 0h3m2 0h1m1 0h1m1 0h2m1 0h1m1 0h1m-29 1h1m2 0h2m1 0h1m2 0h1m4 0h2m4 0h2m3 0h4m-29 1h2m1 0h1m1 0h1m2 0h1m2 0h2m3 0h1m1 0h2m1 0h5m1 0h2m-29 1h3m1 0h1m1 0h2m1 0h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h1m-29 1h1m1 0h3m2 0h3m1 0h1m7 0h1m4 0h1m-25 1h1m1 0h1m1 0h3m1 0h1m2 0h4m1 0h3m1 0h8m-20 1h1m1 0h1m3 0h3m2 0h2m3 0h1m1 0h2m-28 1h7m4 0h3m1 0h2m2 0h2m1 0h1m1 0h1m1 0h2m-28 1h1m5 0h1m3 0h3m1 0h1m5 0h1m3 0h1m3 0h1m-29 1h1m1 0h3m1 0h1m6 0h3m2 0h7m2 0h1m-28 1h1m1 0h3m1 0h1m3 0h1m1 0h1m2 0h1m5 0h1m1 0h1m2 0h1m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m2 0h1m2 0h2m1 0h2m1 0h2m1 0h1m-28 1h1m5 0h1m3 0h4m2 0h1m1 0h2m1 0h3m2 0h1m1 0h1m-29 1h7m1 0h2m1 0h1m4 0h3m2 0h1m1 0h4"/></svg>
 </div>
-          <div class="qr-copy"><p class="kicker">Scan or copy</p><strong>Sei address</strong><p>For gas and reader purchases. Send only SEI on the Sei network.</p></div>
+          <div class="qr-copy"><p class="kicker">Scan or copy</p><strong>Sei address</strong><p>For paid chapters. Readers pay in SEI; publishers pay a tiny fee.</p></div>
         </div>
         <div class="address-box"><code>0x28972972eA7c8d436F2B522CE50819Cd523958Dc</code><button class="copy-btn" data-copy="0x28972972eA7c8d436F2B522CE50819Cd523958Dc"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
         <div class="net-note"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>Use the Sei network only. Sending another asset or network to this address can lose funds.</span></div>
@@ -522,7 +522,7 @@ svg { display: block; }
           <div class="qr" aria-label="QR code for Arweave address">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno" preserveAspectRatio="xMidYMid meet"><path fill="#fffdf8" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#24202b" d="M0 0.5h7m1 0h3m3 0h2m1 0h1m1 0h1m1 0h4m1 0h7m-33 1h1m5 0h1m3 0h5m2 0h1m2 0h1m1 0h1m3 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m3 0h1m1 0h1m8 0h3m2 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m7 0h1m1 0h1m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h3m1 0h1m1 0h2m10 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-24 1h2m1 0h1m5 0h1m2 0h1m1 0h1m-23 1h7m2 0h3m1 0h1m7 0h1m1 0h1m2 0h2m3 0h1m-29 1h1m2 0h3m1 0h2m1 0h3m3 0h1m2 0h1m1 0h2m2 0h2m1 0h1m-33 1h10m4 0h2m2 0h1m1 0h3m1 0h2m2 0h2m1 0h1m-32 1h2m1 0h1m1 0h1m2 0h2m2 0h3m1 0h1m3 0h2m1 0h1m2 0h1m3 0h1m-31 1h2m4 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m3 0h2m1 0h1m1 0h3m2 0h1m-31 1h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m5 0h2m3 0h1m3 0h1m-26 1h2m1 0h2m1 0h4m1 0h1m3 0h1m5 0h2m1 0h3m-32 1h4m1 0h1m1 0h3m5 0h1m2 0h6m1 0h1m4 0h2m-30 1h1m1 0h3m3 0h1m1 0h2m3 0h2m2 0h2m1 0h2m2 0h2m1 0h2m-33 1h2m1 0h1m1 0h1m1 0h2m2 0h1m1 0h3m1 0h7m7 0h2m-32 1h1m2 0h1m1 0h2m3 0h1m1 0h2m1 0h2m2 0h3m1 0h3m2 0h3m-32 1h1m1 0h4m1 0h1m4 0h4m1 0h1m2 0h4m2 0h2m1 0h3m-30 1h2m2 0h1m1 0h1m2 0h1m1 0h1m6 0h1m1 0h1m1 0h2m2 0h2m2 0h1m-33 1h1m1 0h2m5 0h1m1 0h2m1 0h2m1 0h7m1 0h2m3 0h1m-31 1h1m3 0h1m1 0h1m7 0h1m1 0h1m9 0h4m1 0h1m-32 1h1m1 0h1m1 0h1m3 0h1m2 0h2m1 0h1m1 0h4m1 0h2m6 0h4m-33 1h1m3 0h1m1 0h6m2 0h3m4 0h8m3 0h1m-25 1h4m2 0h2m3 0h3m2 0h1m3 0h1m-29 1h7m1 0h1m2 0h1m1 0h1m4 0h1m1 0h2m1 0h2m1 0h1m1 0h1m2 0h1m-32 1h1m5 0h1m1 0h1m1 0h1m1 0h5m2 0h3m1 0h2m3 0h4m-32 1h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h1m1 0h2m1 0h3m1 0h5m2 0h1m-32 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h4m1 0h1m1 0h2m2 0h2m1 0h3m2 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m1 0h2m1 0h4m1 0h2m1 0h1m5 0h2m-31 1h1m5 0h1m1 0h3m2 0h3m1 0h1m1 0h1m1 0h2m3 0h2m1 0h2m-31 1h7m5 0h1m1 0h2m1 0h1m1 0h1m2 0h3m1 0h1m4 0h1"/></svg>
 </div>
-          <div class="qr-copy"><p class="kicker">Scan or copy</p><strong>Arweave address</strong><p>For permanent chapter storage. Send only AR on the Arweave network.</p></div>
+          <div class="qr-copy"><p class="kicker">Scan or copy</p><strong>Arweave address</strong><p>For publishing your comic files. Send only AR on the Arweave network.</p></div>
         </div>
         <div class="address-box"><code>MG9zdawyHLfnk2cSAgeeC4UIxa3mftfnzmgW6LupKRw</code><button class="copy-btn" data-copy="MG9zdawyHLfnk2cSAgeeC4UIxa3mftfnzmgW6LupKRw"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
         <div class="net-note"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>Use the Arweave network only. AR sent on another network cannot be recovered by Motto.</span></div>
@@ -536,7 +536,7 @@ svg { display: block; }
 <div class="sheet-layer" id="sheet-send" role="dialog" aria-modal="true" aria-labelledby="send-title">
   <div class="sheet">
     <div class="sheet-head">
-      <div><p class="kicker">Withdraw</p><h2 id="send-title">Send funds</h2><p>Signed by your local vault. No external wallet.</p></div>
+      <div><p class="kicker">Withdraw</p><h2 id="send-title">Send funds</h2><p>Signed by your wallet.</p></div>
       <button class="sheet-close" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="sheet-body">
@@ -584,17 +584,17 @@ svg { display: block; }
 <div class="sheet-layer" id="sheet-backup" role="dialog" aria-modal="true" aria-labelledby="backup-title">
   <div class="sheet" style="max-width:430px">
     <div class="sheet-head">
-      <div><p class="kicker">Vault</p><h2 id="backup-title">Back up your keys</h2><p>One encrypted file. One passphrase. Keep both separate.</p></div>
+      <div><p class="kicker">Wallet</p><h2 id="backup-title">Back up your wallet</h2><p>One encrypted file. One passphrase. Keep both separate.</p></div>
       <button class="sheet-close" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="sheet-body">
       <div class="side-card" style="margin-top:0">
-        <p class="kicker">Backup contains</p>
-        <div class="reserve"><span>Sei publisher key</span><strong>1</strong></div>
-        <div class="reserve"><span>Arweave upload key</span><strong>1</strong></div>
+        <p class="kicker">Wallet backup contains</p>
+        <div class="reserve"><span>Sei wallet</span><strong>1</strong></div>
+        <div class="reserve"><span>Arweave wallet</span><strong>1</strong></div>
         <div class="reserve"><span>Encryption</span><strong>Argon2id</strong></div>
       </div>
-      <div class="warning-line" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>This mockup does not export a real key. In the app, this opens a passphrase flow and saves an encrypted file.</span></div>
+      <div class="warning-line" style="margin-top:12px"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg><span>This mockup does not export a real wallet. In the app, this opens a passphrase flow and saves an encrypted file.</span></div>
       <div class="sheet-actions"><button class="btn secondary" data-close>Not now</button><button class="btn primary" data-toast="Backup flow — mockup only.">Set passphrase</button></div>
     </div>
   </div>
