@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { WalletButton } from "./WalletButton.js";
 import { AtlasIcon } from "./AtlasIcon.js";
 import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
-import { WalletE2E } from "./WalletE2E.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
 import { loadLibrary } from "./library.js";
 import { useNativeCatalog } from "./catalog.js";
 import { formatEther, type Hex } from "viem";
+import { WalletPage } from "./WalletPage.js";
 
-type Tab = "reader" | "publisher" | "agent" | "library" | "settings";
+type Tab = "reader" | "publisher" | "wallet" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
 type ChainStatus = { chain_id: string; block_number: string };
 type UpdateAsset = { url: string; sha256: string; size: number };
@@ -190,6 +189,7 @@ export function App() {
     reader: { title: "Reader", copy: "Open a publisher link or chapter ID. All Sei and Arweave reads use Tor." },
     publisher: { title: "Publisher", copy: "Publish directly. No store, tenant, or approval queue." },
     agent: { title: "Public agent", copy: "Accept chapters from publishers and release keys when they sell." },
+    wallet: { title: "Wallet", copy: "AR pays for publishing. SEI is only for paid chapters." },
     library: { title: "Library", copy: "Entitlements live on Sei. This list is stored on this device." },
     settings: { title: "Settings", copy: "Tor, updates, Arweave diagnostics, and network configuration." },
   };
@@ -207,8 +207,9 @@ export function App() {
           {([
             ["reader", "Reader", "home"],
             ["publisher", "Publisher", "book"],
+            ["wallet", "Wallet", "wallet"],
             ["agent", "Agent", "agent"],
-            ["library", "Library", "wallet"],
+            ["library", "Library", "book"],
             ["settings", "Settings", "settings"],
           ] as const).map(([id, label, icon]) => (
             <button key={id} className={`native-nav-item ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
@@ -222,8 +223,7 @@ export function App() {
           <span className="dot" />
           <span>{tor?.IsTor ? "Tor verified" : "Tor not verified"}</span>
         </div>
-        <div className="native-wallet"><WalletButton /></div>
-        <p className="native-foot">Sei + Arweave through Tor. External wallet only.</p>
+        <p className="native-foot">Sei + Arweave through Tor. Keys stay in this app.</p>
       </aside>
 
       <main className="native-main">
@@ -233,10 +233,12 @@ export function App() {
             <h1>{current.title}</h1>
             <p>{current.copy}</p>
           </div>
-          <div className="native-head-status">
-            {chain ? <span className="native-chip">Chain {chain.chain_id}</span> : null}
-            {tor?.IsTor ? <span className="native-chip good">Tor {tor.IP}</span> : <span className="native-chip">Tor not verified</span>}
-          </div>
+          {tab !== "wallet" ? (
+            <div className="native-head-status">
+              {chain ? <span className="native-chip">Chain {chain.chain_id}</span> : null}
+              {tor?.IsTor ? <span className="native-chip good">Tor {tor.IP}</span> : <span className="native-chip">Tor not verified</span>}
+            </div>
+          ) : null}
         </header>
 
         <div className="native-content">
@@ -301,6 +303,8 @@ export function App() {
 
           {tab === "publisher" ? <Publisher /> : null}
 
+          {tab === "wallet" ? <WalletPage /> : null}
+
           {tab === "library" ? (
             <section className="native-reader">
               <div className="native-section-head"><h2>Your chapters</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
@@ -359,7 +363,7 @@ export function App() {
 
               <div className="native-panel">
                 <div className="native-section-head"><h2>Tor-only connection</h2><span className={`native-chip ${tor?.IsTor ? "good" : ""}`}>{tor?.IsTor ? "Verified" : "Not verified"}</span></div>
-                <p>All Sei and Arweave traffic uses the proxy below. There is no direct fallback. External wallets make their own connections outside Motto’s control.</p>
+                <p>All Sei and Arweave traffic uses the proxy below. There is no direct fallback. Keys and signing stay in this app.</p>
                 <div className="native-form-grid">
                   <label>SOCKS5 proxy<input value={settings.proxy} onChange={(event) => update("proxy", event.target.value)} /></label>
                   <label>Sei RPC<input value={settings.rpcUrl} onChange={(event) => update("rpcUrl", event.target.value)} /></label>
@@ -383,7 +387,7 @@ export function App() {
             </section>
           ) : null}
         </div>
-        <footer className="native-footer">Pre-alpha. No mainnet until the contract audit. No wallet keys are stored by this shell.</footer>
+        <footer className="native-footer">Pre-alpha. No mainnet until the contract audit. Wallet keys are encrypted on this device.</footer>
       </main>
     </div>
   );

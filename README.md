@@ -4,8 +4,8 @@ Open-source Motto desktop client and V1 protocol. Pre-alpha. No production relea
 
 Motto is a non-custodial comics marketplace built on Sei and Arweave:
 
-- Reader PWA: normal browser, external wallet, HTTPS, explicitly non-private.
-- Native desktop: reader and publisher, external wallet, Tor for Sei and Arweave, no native mobile.
+- Reader PWA: normal browser, WalletConnect, HTTPS, explicitly non-private.
+- Native desktop: reader and publisher, encrypted local wallet, Tor for Sei and Arweave, no native mobile.
 - Publishers can go offline after publishing; publisher-authorized agents release chapter keys.
 - 95% publisher, 5% fulfilling agent. No treasury.
 - Free chapters are plaintext on Arweave and need no agent or wallet.
@@ -20,10 +20,11 @@ The Sei contracts and invariant tests are in `contracts/`. The Reader PWA is in 
 
 ## Wallet and privacy
 
-- External wallets only: injected wallets and optional WalletConnect. Motto does not generate or store wallet keys.
+- The PWA uses WalletConnect and does not store wallet keys.
+- The native app creates an encrypted local wallet for Sei and Arweave. The passphrase is never stored; keys are decrypted only while unlocked.
 - A user without a wallet cannot buy paid chapters.
 - Native traffic to Sei and Arweave is Tor-only.
-- Native privacy is qualified: the external wallet provider may still see the user's IP.
+- Native privacy is qualified: Tor hides network origin, not wallet addresses, purchases, amounts, or timing.
 - PWA traffic is ordinary HTTPS and is not private.
 - No anonymity claim.
 

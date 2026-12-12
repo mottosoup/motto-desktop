@@ -8,6 +8,7 @@ const PATHS: Record<string, string> = {
   shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
   next: '<path d="m9 18 6-6-6-6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 
 export function AtlasIcon({ name }: { name: keyof typeof PATHS }) {

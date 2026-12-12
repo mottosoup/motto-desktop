@@ -11,6 +11,15 @@ export function arweaveIdFromUri(uri: string): string {
   return uri.startsWith("ar://") ? uri.slice(5) : uri;
 }
 
+export async function fetchBalance(address: string): Promise<string> {
+  const settings = loadSettings();
+  return invoke<string>("arweave_balance", {
+    proxy: settings.proxy,
+    gateway: settings.gateway,
+    address,
+  });
+}
+
 export async function fetchJson<T>(txId: string): Promise<T> {
   const settings = loadSettings();
   const text = await invoke<string>("arweave_get", {

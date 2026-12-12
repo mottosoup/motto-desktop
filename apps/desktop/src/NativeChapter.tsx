@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useAccount, usePublicClient, useReadContract, useWalletClient } from "wagmi";
+import { usePublicClient, useReadContract } from "wagmi";
 import { formatEther, hexToBytes, sha256, type Hex } from "viem";
 import {
   computeChapterId,
@@ -20,6 +20,8 @@ import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "./arweave.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { loadKey, saveKey } from "./keystore.js";
 import { saveLibraryItem } from "./library.js";
+import { useNativeWallet } from "./native-wallet.js";
+import { addActivity } from "./activity.js";
 
 type Chapter = {
   publisher: `0x${string}`;
@@ -43,9 +45,8 @@ type Purchase = {
 };
 
 export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: () => void }) {
-  const { address } = useAccount();
+  const { address, account, walletClient } = useNativeWallet();
   const publicClient = usePublicClient({ chainId: sei.id });
-  const { data: walletClient } = useWalletClient();
   const [contentUrl, setContentUrl] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -187,8 +188,8 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
 
   async function buy() {
     if (!chapter || !manifest || manifest.type !== "motto.chapter.paid") return;
-    if (!address || !walletClient || !publicClient || !marketAddress) {
-      setError("Connect an external wallet first.");
+    if (!address || !account || !walletClient || !publicClient || !marketAddress) {
+      setError("Unlock your wallet first.");
       return;
     }
     setBuying(true);
@@ -204,9 +205,20 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
         functionName: "purchase",
         args: [chapterId!, `0x${Array.from(pair.publicKey, (byte) => byte.toString(16).padStart(2, "0")).join("")}`],
         value: chapter.price,
+        account,
+        chain: sei,
       });
       setStatus("Waiting for confirmation…");
       await publicClient.waitForTransactionReceipt({ hash });
+      addActivity({
+        id: crypto.randomUUID(),
+        title: "Chapter purchased",
+        asset: "SEI",
+        amount: formatEther(chapter.price),
+        direction: "out",
+        txId: hash,
+        at: Date.now(),
+      });
       setStatus("Waiting for an agent to release the key…");
       await purchaseQuery.refetch();
     } catch (cause) {
@@ -258,7 +270,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
             <p>Loading free chapter…</p>
           )}
           <p className="fine">
-            Reader traffic uses the configured Tor proxy. External wallet traffic is outside Motto’s control.
+            Reader traffic and wallet signing stay on this device and use the configured Tor proxy.
           </p>
         </>
       ) : null}

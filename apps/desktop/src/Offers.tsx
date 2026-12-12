@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAccount, usePublicClient, useWalletClient } from "wagmi";
+import { usePublicClient } from "wagmi";
 import {
   AgentDescriptorSchema,
   agentDescriptorHash,
@@ -12,6 +12,7 @@ import {
 import { bytesToHex, parseEther, type Hex } from "viem";
 import { arweaveIdFromBytes32, fetchJson } from "./arweave.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
+import { useNativeWallet } from "./native-wallet.js";
 
 type Application = {
   agent: `0x${string}`;
@@ -20,8 +21,7 @@ type Application = {
 };
 
 export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: AgentDescriptor[]) => void; initialChapterId?: string }) {
-  const { address } = useAccount();
-  const { data: walletClient } = useWalletClient();
+  const { address, account, walletClient } = useNativeWallet();
   const publicClient = usePublicClient();
   const [chapterId, setChapterId] = useState(initialChapterId ?? "");
   const [price, setPrice] = useState("1");
@@ -40,7 +40,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
     setError("");
     setStatus("");
     if (!hasMarket || !marketAddress) return setError("Set VITE_MOTTO_MARKET_ADDRESS first.");
-    if (!address || !walletClient || !publicClient) return setError("Connect an external wallet first.");
+    if (!address || !account || !walletClient || !publicClient) return setError("Unlock your wallet first.");
     if (!/^0x[0-9a-fA-F]{64}$/.test(chapterId)) return setError("Chapter ID must be 32 bytes.");
     const slotCount = Number(slots);
     if (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > 10) return setError("Slots must be 1–10.");
@@ -53,6 +53,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
         abi: mottoMarketAbi,
         functionName: "openAgentOffer",
         args: [id, chapterId as Hex, parseEther(price), slotCount, expiry],
+        account,
         chain: sei,
       });
       await publicClient.waitForTransactionReceipt({ hash });

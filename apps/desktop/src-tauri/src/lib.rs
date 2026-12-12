@@ -80,6 +80,47 @@ async fn arweave_get(proxy: String, gateway: String, tx_id: String) -> Result<St
 }
 
 #[tauri::command]
+async fn arweave_anchor(proxy: String, gateway: String) -> Result<String, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let url = format!("{}/tx_anchor", gateway.trim_end_matches('/'));
+    tor.get_text(&url).await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn arweave_price(proxy: String, gateway: String, bytes: usize) -> Result<String, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let url = format!("{}/price/{}", gateway.trim_end_matches('/'), bytes);
+    tor.get_text(&url).await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn save_wallet_backup(contents: String, filename: String) -> Result<String, String> {
+    let directory = dirs::download_dir().unwrap_or_else(std::env::temp_dir);
+    let filename = std::path::Path::new(&filename)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("motto-wallet.json");
+    let path = directory.join(filename);
+    std::fs::write(&path, contents).map_err(|error| error.to_string())?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
+async fn arweave_balance(
+    proxy: String,
+    gateway: String,
+    address: String,
+) -> Result<String, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let url = format!(
+        "{}/wallet/{}/balance",
+        gateway.trim_end_matches('/'),
+        address
+    );
+    tor.get_text(&url).await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 async fn arweave_get_base64(
     proxy: String,
     gateway: String,
@@ -288,6 +329,10 @@ pub fn run() {
             tor_status,
             chain_status,
             arweave_get,
+            arweave_anchor,
+            arweave_price,
+            save_wallet_backup,
+            arweave_balance,
             arweave_get_base64,
             arweave_post,
             sei_rpc,

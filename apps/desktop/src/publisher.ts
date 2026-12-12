@@ -17,10 +17,41 @@ export async function arweaveAddress(jwk: JWKInterface, gateway: string): Promis
   return createArweave(gateway).wallets.jwkToAddress(jwk);
 }
 
+async function transactionParams(length: number): Promise<{ last_tx: string; reward: string }> {
+  const settings = loadSettings();
+  const [last_tx, reward] = await Promise.all([
+    invoke<string>("arweave_anchor", { proxy: settings.proxy, gateway: settings.gateway }),
+    invoke<string>("arweave_price", { proxy: settings.proxy, gateway: settings.gateway, bytes: length }),
+  ]);
+  return { last_tx: last_tx.trim(), reward: reward.trim() };
+}
+
 export async function uploadData(jwk: JWKInterface, data: string | Uint8Array): Promise<string> {
   const settings = loadSettings();
   const arweave = createArweave(settings.gateway);
-  const transaction = await arweave.createTransaction({ data });
+  const length = typeof data === "string" ? new TextEncoder().encode(data).length : data.length;
+  const transaction = await arweave.createTransaction({ data, ...(await transactionParams(length)) });
+  await arweave.transactions.sign(transaction, jwk);
+  await invoke<string>("arweave_post", {
+    proxy: settings.proxy,
+    gateway: settings.gateway,
+    body: JSON.stringify(transaction.toJSON()),
+  });
+  return transaction.id;
+}
+
+export async function sendArweave(
+  jwk: JWKInterface,
+  target: string,
+  quantity: string,
+): Promise<string> {
+  const settings = loadSettings();
+  const arweave = createArweave(settings.gateway);
+  const transaction = await arweave.createTransaction({
+    target,
+    quantity,
+    ...(await transactionParams(0)),
+  });
   await arweave.transactions.sign(transaction, jwk);
   await invoke<string>("arweave_post", {
     proxy: settings.proxy,

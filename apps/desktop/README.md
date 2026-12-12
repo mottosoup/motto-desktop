@@ -17,11 +17,12 @@ The app expects a local Tor SOCKS5 proxy. The default is `socks5h://127.0.0.1:90
 - Sei chain and block check
 - Arweave diagnostic fetch
 - Signed GitHub Release checks and verified downloads
-- External wallet connection through WalletConnect when `VITE_WALLETCONNECT_PROJECT_ID` is set
-- Reader free-chapter viewing and paid-chapter purchase/decrypt flow
-- Free-chapter publisher: Arweave JWK import, Tor upload, wallet-signed manifest, Sei publish
+- Encrypted local wallet with Sei and Arweave keys
+- Create, unlock, receive, send, and encrypted backup/restore
+- Reader free-chapter viewing and paid-chapter purchase/decrypt flow with the local wallet
+- Publisher: Tor Arweave upload, wallet-signed manifest, Sei publish; optional existing Arweave key import at wallet creation
 - Public Agent status surface
 
-The reader uses the Tauri Tor RPC bridge for Sei and Arweave. Wallet traffic is handled by the external wallet. Paid publishing uses a prepare → open-offer → load-applications → publish flow. The native app can show the agent descriptor status and start/stop the bundled `motto-agent` sidecar with the selected Tor, Sei, and Arweave settings. Arweave fees are paid by the publisher-imported Arweave key; the key is not persisted. There is no direct clearnet fallback for Motto traffic.
+The reader and publisher use the Tauri Tor RPC bridge for Sei and Arweave. Sei transactions and Arweave uploads are signed locally by the encrypted wallet; there is no WalletConnect or injected-wallet path in the native app. Paid publishing uses a prepare → open-offer → load-applications → publish flow. The native app can show the agent descriptor status and start/stop the bundled `motto-agent` sidecar with the selected Tor, Sei, and Arweave settings. The wallet stores the Arweave key encrypted and exports only an encrypted backup. There is no direct clearnet fallback for Motto traffic.
 
 Release verification is documented in [docs/RELEASE.md](../../docs/RELEASE.md).

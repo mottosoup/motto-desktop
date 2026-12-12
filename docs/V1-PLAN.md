@@ -6,7 +6,7 @@ Status: implementation plan for review. Updated after wallet, agent, free-chapte
 
 1. Reader PWA only; normal browser; HTTPS to Sei and Arweave; explicitly non-private.
 2. Native desktop reader/publisher only; no native mobile.
-3. All clients use external wallets. Motto does not generate or store wallet keys.
+3. The PWA uses external wallets through WalletConnect. The native app uses an encrypted local wallet for Sei and Arweave; Motto never receives the keys.
 4. All native network traffic goes through Tor. V1 auto-updates from signed public GitHub releases through Tor, with manual fallback.
 5. Publisher can go offline after publish.
 6. The publisher app selects agents automatically. The publisher sets no agent, capacity, or SLA slider.
@@ -44,7 +44,7 @@ If any of these is rejected, the plan changes before code.
 
 - Normal browser. Reader only.
 - HTTPS directly to Sei RPC and Arweave gateways.
-- External wallets only.
+- PWA uses external wallets; native uses an encrypted local wallet.
 - No Iroh, WebRTC, WebTransport, onion, bridge, or native code.
 - No publishing or upload surface.
 - Explicitly non-private.
@@ -54,8 +54,9 @@ If any of these is rejected, the plan changes before code.
 
 - Windows, macOS, and Linux.
 - Reader and publisher roles in one app.
-- External wallets only, through WalletConnect or a wallet app deep link.
-- All app-originated network traffic uses Tor: Sei RPC, Arweave gateways, and update checks/downloads. Deep-linked or external wallet apps make their own connections outside Motto’s control.
+- PWA: WalletConnect or a wallet app deep link.
+- Native: encrypted local wallet; keys decrypt only while unlocked.
+- All native app-originated network traffic uses Tor: Sei RPC, Arweave gateways, signing broadcasts, and update checks/downloads.
 - No direct fallback, no system DNS, no clearnet RPC.
 - No inbound clearnet listener.
 - Signed auto-update from the public GitHub repository, with user approval before install.
@@ -66,7 +67,7 @@ If any of these is rejected, the plan changes before code.
 
 Native privacy is qualified:
 
-> Motto’s Sei and Arweave traffic uses Tor. The external wallet provider may still see the user’s IP.
+> Native Motto traffic uses Tor. The PWA uses ordinary HTTPS; WalletConnect traffic is controlled by the wallet provider.
 
 There is no seed generation, no seed storage, and no wallet recovery by Motto.
 
@@ -841,7 +842,7 @@ PWA:
 
 Native:
 
-> “Motto routes Sei, Arweave, and update traffic through Tor. It uses an external wallet, so the wallet provider may still see your IP. Motto does not hide your wallet address, purchases, amounts, timing, or on-chain links. Your ISP can see Tor usage and may attempt timing correlation.”
+> “The native app routes Sei, Arweave, and update traffic through Tor and signs locally with an encrypted wallet. Motto does not hide your wallet address, purchases, amounts, timing, or on-chain links. Your ISP can see Tor usage and may attempt timing correlation. The PWA uses ordinary HTTPS and WalletConnect.”
 
 Never claim anonymity.
 
@@ -906,7 +907,7 @@ Never claim anonymity.
 1. Contract specification and invariants.
 2. Testnet contracts, no admin/upgrade.
 3. Publisher app: encrypt/free publish, offers, grants, manifest.
-4. PWA reader: external wallet, purchase, free read, library.
+4. PWA reader: WalletConnect, purchase, free read, library.
 5. Agent app: public-agent toggle, apply, release.
 6. Testnet E2E: publisher offline, free chapter, paid chapter.
 7. Contract audit.
@@ -946,7 +947,7 @@ Never claim anonymity.
 2. Agent liveness/refund delay.
 3. Gateway/RPC chokepoints.
 4. Tor blocking, including WalletConnect relay or RPC/gateway Tor exit blocks.
-5. External wallet IP leaks; qualified native claim.
+5. Wallet-provider IP leaks in the PWA; qualified native privacy claim.
 6. Auto-update trust and availability; GitHub/Tor blocking, release-key compromise, or update failure leaves stale clients.
 7. No-wallet users cannot buy.
 8. New-agent cold start; probation only.

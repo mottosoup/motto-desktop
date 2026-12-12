@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAccount, usePublicClient, useWalletClient } from "wagmi";
+import { usePublicClient } from "wagmi";
 import {
   AgentDescriptorSchema,
   buildFreeManifest,
@@ -13,27 +13,25 @@ import {
   verifyAgentDescriptor,
   type ChapterManifest,
 } from "@motto/protocol";
-import type { JWKInterface } from "arweave";
 import { formatEther, parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
-import { arweaveAddress, arweaveIdToBytes32, uploadData } from "./publisher.js";
+import type { PrivateKeyAccount } from "viem/accounts";
+import { arweaveIdToBytes32, uploadData } from "./publisher.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { Offers } from "./Offers.js";
-import { loadSettings } from "./settings.js";
+import { useNativeWallet } from "./native-wallet.js";
+import { addActivity } from "./activity.js";
 
-function signerFor(address: `0x${string}`, walletClient: WalletClient): LocalAccount {
+function signerFor(address: `0x${string}`, walletClient: WalletClient, account: PrivateKeyAccount): LocalAccount {
   return {
     address,
     signMessage: (args: Parameters<LocalAccount["signMessage"]>[0]) =>
-      walletClient.signMessage({ account: address, message: args.message }),
+      walletClient.signMessage({ account, message: args.message }),
   } as unknown as LocalAccount;
 }
 
 export function Publisher() {
-  const { address } = useAccount();
-  const { data: walletClient } = useWalletClient();
+  const { address, account, walletClient, arweaveJwk } = useNativeWallet();
   const publicClient = usePublicClient();
-  const [jwk, setJwk] = useState<JWKInterface | null>(null);
-  const [arweaveKeyAddress, setArweaveKeyAddress] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [chapterIndex, setChapterIndex] = useState("1");
@@ -75,26 +73,10 @@ export function Publisher() {
     return () => { active = false; };
   }, [address, publicClient, published]);
 
-  async function importKey(input: File | null) {
-    if (!input) return;
-    setError("");
-    try {
-      const parsed = JSON.parse(await input.text()) as JWKInterface;
-      if (parsed.kty !== "RSA") throw new Error("Arweave JWK is not an RSA key");
-      setJwk(parsed);
-      const address = await arweaveAddress(parsed, loadSettings().gateway);
-      setArweaveKeyAddress(address);
-    } catch (cause) {
-      setJwk(null);
-      setArweaveKeyAddress("");
-      setError(cause instanceof Error ? cause.message : "Could not read Arweave key");
-    }
-  }
-
   async function preparePaid() {
     setError("");
-    if (!hasMarket || !marketAddress || !jwk || !file || !address) {
-      return setError("Choose an Arweave key, a file, and connect a Sei wallet.");
+    if (!hasMarket || !marketAddress || !arweaveJwk || !file || !address) {
+      return setError("Unlock the wallet and choose a chapter file.");
     }
     const index = Number(chapterIndex);
     if (!Number.isSafeInteger(index) || index < 0) return setError("Chapter index must be a non-negative integer.");
@@ -108,7 +90,7 @@ export function Publisher() {
         publisher: address,
         chapterIndex: index,
       });
-      const contentTx = await uploadData(jwk, value.ciphertext);
+      const contentTx = await uploadData(arweaveJwk, value.ciphertext);
       const chapterId = computeChapterId({
         chainId: sei.id,
         contract: marketAddress,
@@ -130,7 +112,7 @@ export function Publisher() {
     setError("");
     setPublished(null);
     if (!hasMarket || !marketAddress) return setError("Set VITE_MOTTO_MARKET_ADDRESS first.");
-    if (!jwk || !file || !address || !walletClient || !publicClient) {
+    if (!arweaveJwk || !file || !address || !account || !walletClient || !publicClient) {
       setError("Choose an Arweave key, a file, and connect a Sei wallet.");
       return;
     }
@@ -142,7 +124,7 @@ export function Publisher() {
       let manifest: ChapterManifest;
       let manifestTx: string;
       if (mode === "free") {
-        const contentTx = await uploadData(jwk, bytes);
+        const contentTx = await uploadData(arweaveJwk, bytes);
         setStatus("Building and signing the free manifest…");
         manifest = await buildFreeManifest({
           publisher: address,
@@ -152,10 +134,10 @@ export function Publisher() {
           plaintext: bytes,
           chainId: sei.id,
           contract: marketAddress,
-          account: signerFor(address, walletClient),
+          account: signerFor(address, walletClient, account),
         });
         setStatus("Uploading the signed manifest to Arweave…");
-        manifestTx = await uploadData(jwk, new TextEncoder().encode(JSON.stringify(manifest)));
+        manifestTx = await uploadData(arweaveJwk, new TextEncoder().encode(JSON.stringify(manifest)));
       } else {
         const descriptors = (JSON.parse(agentJson) as unknown[]).map((value) =>
           AgentDescriptorSchema.parse(value),
@@ -172,7 +154,7 @@ export function Publisher() {
           publisher: address,
           chapterIndex: index,
         });
-        const contentTx = await uploadData(jwk, prepared.ciphertext);
+        const contentTx = await uploadData(arweaveJwk, prepared.ciphertext);
         setStatus("Building and signing the paid manifest…");
         manifest = await buildPaidManifest({
           publisher: address,
@@ -184,10 +166,10 @@ export function Publisher() {
           agents,
           chainId: sei.id,
           contract: marketAddress,
-          account: signerFor(address, walletClient),
+          account: signerFor(address, walletClient, account),
         });
         setStatus("Uploading the signed manifest to Arweave…");
-        manifestTx = await uploadData(jwk, new TextEncoder().encode(JSON.stringify(manifest)));
+        manifestTx = await uploadData(arweaveJwk, new TextEncoder().encode(JSON.stringify(manifest)));
       }
       setStatus("Publishing the chapter on Sei…");
       const common = [
@@ -203,6 +185,7 @@ export function Publisher() {
               abi: mottoMarketAbi,
               functionName: "publishFreeChapter",
               args: [...common, manifest.contentHash as Hex],
+              account,
               chain: sei,
             })
           : await walletClient.writeContract({
@@ -216,10 +199,20 @@ export function Publisher() {
                 parseEther(price),
                 manifest.agents.map((agent) => agent.address as `0x${string}`),
               ],
+              account,
               chain: sei,
             });
       await publicClient.waitForTransactionReceipt({ hash });
       setPublished({ chapterId: manifest.chapterId as Hex, manifestTxId: manifestTx });
+      addActivity({
+        id: crypto.randomUUID(),
+        title: `${mode === "free" ? "Free" : "Paid"} chapter published`,
+        asset: "AR",
+        amount: "—",
+        direction: "out",
+        txId: manifestTx,
+        at: Date.now(),
+      });
       setStatus(`${mode === "free" ? "Free" : "Paid"} chapter published.`);
     } catch (cause) {
       setStatus("");
@@ -242,7 +235,7 @@ export function Publisher() {
       </div>
 
       <div className="pub-steps">
-        <span className="done">1</span><i /><span className={jwk && file ? "done" : "current"}>2</span><i /><span className={preparedChapterId || mode === "free" ? "current" : ""}>3</span>
+        <span className="done">1</span><i /><span className={arweaveJwk && file ? "done" : "current"}>2</span><i /><span className={preparedChapterId || mode === "free" ? "current" : ""}>3</span>
       </div>
 
       <div className="pub-stories">
@@ -260,11 +253,7 @@ export function Publisher() {
       <div className="pub-grid">
         <div className="pub-card">
           <h3>Source</h3>
-          <label>
-            Arweave JWK
-            <input type="file" accept="application/json,.json" onChange={(event) => importKey(event.target.files?.[0] ?? null)} />
-          </label>
-          {arweaveKeyAddress ? <p className="fine">Arweave address {arweaveKeyAddress}</p> : null}
+          {!arweaveJwk ? <p className="fine">Unlock your wallet to use its Arweave key.</p> : null}
           <label>
             Chapter file
             <input type="file" onChange={(event) => {
@@ -307,7 +296,7 @@ export function Publisher() {
                   rows={5}
                 />
               </label>
-              <button className="pub-secondary" disabled={!jwk || !file || !address} onClick={preparePaid}>
+              <button className="pub-secondary" disabled={!arweaveJwk || !file || !address} onClick={preparePaid}>
                 Prepare paid content
               </button>
               {preparedChapterId ? <p className="fine">Chapter ID: <code>{preparedChapterId}</code></p> : null}
@@ -315,7 +304,7 @@ export function Publisher() {
           ) : (
             <p className="fine">The chapter is uploaded as plaintext. No wallet is needed to read it.</p>
           )}
-          <button className="pub-primary" disabled={!jwk || !file || !address || !walletClient} onClick={publishChapter}>
+          <button className="pub-primary" disabled={!arweaveJwk || !file || !address || !walletClient} onClick={publishChapter}>
             Publish {mode} chapter
           </button>
           {status ? <p className="status">{status}</p> : null}

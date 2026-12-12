@@ -1,11 +1,12 @@
 declare module "arweave" {
   interface Arweave {
-    createTransaction(input: { data: string | Uint8Array }): Promise<Transaction>;
+    createTransaction(input: { data?: string | Uint8Array; target?: string; quantity?: string }): Promise<Transaction>;
     transactions: {
       sign(transaction: Transaction, jwk: JWKInterface): Promise<void>;
     };
     wallets: {
       jwkToAddress(jwk: JWKInterface): Promise<string>;
+      generate(): Promise<JWKInterface>;
     };
   }
 
