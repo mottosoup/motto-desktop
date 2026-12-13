@@ -143,10 +143,9 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   }
 
   function startRevision(comic: Comic, story: NativeCatalogChapter) {
-    const nextIndex = Math.max(0, ...rowsFor(comic.id).map((row) => row.index)) + 1;
     clearCompose();
     setTitle(story.title);
-    setChapterIndex(String(nextIndex));
+    setChapterIndex(String(story.index));
     setMode(story.free ? "free" : "paid");
     setPrice(story.free ? "1" : formatEther(story.price));
     setRevision({ id: story.id, title: story.title, index: story.index });
@@ -340,7 +339,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           <div className="publisher-revision-note">
             <span>Revision of Chapter {revision.index}</span>
             <strong>{revision.title}</strong>
-            <p>This publishes a new chapter. The original stays on Sei and Arweave.</p>
+            <p>This publishes a new chapter with the same chapter number. Readers see the newest published revision; the original stays on Sei and Arweave.</p>
           </div>
         ) : null}
         <div className="publisher-compose">
@@ -360,7 +359,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
             </label>
             <div className="publisher-fields">
               <label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={file?.name ?? "Chapter title"} /></label>
-              <label>Chapter number<input value={chapterIndex} onChange={(event) => {
+              <label>Chapter number<input value={chapterIndex} disabled={Boolean(revision)} title={revision ? "Revisions keep the original chapter number." : undefined} onChange={(event) => {
                 setChapterIndex(event.target.value);
                 setPrepared(null);
                 setPreparedChapterId(null);
