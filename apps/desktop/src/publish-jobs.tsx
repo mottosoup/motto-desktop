@@ -40,6 +40,7 @@ export type PublishJob = {
   title: string;
   chapterIndex: number;
   comicId?: string | undefined;
+  revisionOf?: Hex | undefined;
   mode: "free" | "paid";
   price: string;
   agentJson: string;
@@ -69,6 +70,7 @@ type StartInput = {
   title: string;
   chapterIndex: string;
   comicId?: string | undefined;
+  revisionOf?: Hex | undefined;
   mode: "free" | "paid";
   price: string;
   agentJson: string;
@@ -427,6 +429,7 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
         price: input.price,
         agentJson: input.agentJson,
         comicId: input.comicId,
+        revisionOf: input.revisionOf,
         stage: "queued",
         message: "Waiting to start…",
         chapterId: input.preparedChapterId,

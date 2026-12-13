@@ -6,9 +6,9 @@ import {
 } from "@motto/protocol";
 import { formatEther, type Hex } from "viem";
 import { AtlasIcon } from "./AtlasIcon.js";
-import { coverImage } from "./images.js";
+import { coverImage, RemoteImage } from "./images.js";
 import { useNativeCatalog, type NativeCatalogChapter } from "./catalog.js";
-import { createComic, loadComics, type Comic } from "./comics.js";
+import { createComic, loadComics, loadUnfiledHidden, setChapterArchived, setUnfiledChapterArchived, type Comic } from "./comics.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { Offers } from "./Offers.js";
@@ -27,6 +27,12 @@ type ChapterRow = {
   title: string;
   job?: PublishJob | undefined;
   story?: NativeCatalogChapter | undefined;
+};
+
+type RevisionDraft = {
+  id: Hex;
+  title: string;
+  index: number;
 };
 
 const unfiled: Comic = {
@@ -63,6 +69,9 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [resumeFile, setResumeFile] = useState<File | undefined>();
+  const [revision, setRevision] = useState<RevisionDraft | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [unfiledHidden, setUnfiledHidden] = useState<string[]>(loadUnfiledHidden);
   const completed = jobs.filter((job) => job.stage === "done").length;
 
   useEffect(() => {
@@ -85,7 +94,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   function rowsFor(comicId: string): ChapterRow[] {
     const rows: ChapterRow[] = [];
     const seen = new Set<string>();
-    const comicJobs = jobs.filter((job) => comicId === "unfiled" ? !job.comicId : job.comicId === comicId);
+    const comicJobs = jobs.filter((job) => comicId === "unfiled" ? !job.comicId || job.comicId === "unfiled" : job.comicId === comicId);
     for (const job of comicJobs) {
       const key = job.chapterId ?? job.id;
       if (seen.has(key)) continue;
@@ -111,6 +120,45 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
 
   function comicFor(id: string): Comic | undefined {
     return id === "unfiled" ? unfiled : comics.find((comic) => comic.id === id);
+  }
+
+  function clearCompose() {
+    setFile(null);
+    setTitle("");
+    setChapterIndex("1");
+    setMode("free");
+    setPrice("1");
+    setAgentJson("");
+    setPrepared(null);
+    setPreparedChapterId(null);
+    setStatus("");
+    setError("");
+    setResumeFile(undefined);
+    setRevision(null);
+  }
+
+  function openNewChapter(comic: Comic) {
+    clearCompose();
+    setView({ kind: "compose", comicId: comic.id });
+  }
+
+  function startRevision(comic: Comic, story: NativeCatalogChapter) {
+    const nextIndex = Math.max(0, ...rowsFor(comic.id).map((row) => row.index)) + 1;
+    clearCompose();
+    setTitle(story.title);
+    setChapterIndex(String(nextIndex));
+    setMode(story.free ? "free" : "paid");
+    setPrice(story.free ? "1" : formatEther(story.price));
+    setRevision({ id: story.id, title: story.title, index: story.index });
+    setView({ kind: "compose", comicId: comic.id });
+  }
+
+  function archiveChapter(comic: Comic, storyId: Hex, archived: boolean) {
+    if (comic.id === "unfiled") {
+      setUnfiledHidden(setUnfiledChapterArchived(storyId, archived));
+      return;
+    }
+    setComics(setChapterArchived(comic.id, storyId, archived, comics));
   }
 
   function createNewComic() {
@@ -161,6 +209,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     try {
       await start({
         comicId: comic.id,
+        revisionOf: revision?.id,
         file,
         title,
         chapterIndex,
@@ -170,12 +219,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         prepared: mode === "paid" ? prepared ?? undefined : undefined,
         preparedChapterId: mode === "paid" ? preparedChapterId ?? undefined : undefined,
       });
-      setFile(null);
-      setTitle("");
-      setPrepared(null);
-      setPreparedChapterId(null);
-      setAgentJson("");
-      setStatus("");
+      clearCompose();
       setView({ kind: "comic", comicId: comic.id });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -183,8 +227,13 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   }
 
   if (view.kind === "comics") {
-    const cards = comics.map((comic) => ({ comic, rows: rowsFor(comic.id) }));
-    const older = rowsFor("unfiled");
+    const cards = comics.map((comic) => {
+      const hidden = new Set(comic.hidden ?? []);
+      return { comic, rows: rowsFor(comic.id).filter((row) => !hidden.has(row.key)) };
+    });
+    const olderAll = rowsFor("unfiled");
+    const olderHidden = new Set(unfiledHidden);
+    const older = olderAll.filter((row) => !olderHidden.has(row.key));
     return (
       <section className="publisher-view">
         <div className="publisher-bar">
@@ -201,7 +250,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           </div>
         ) : null}
 
-        {cards.length === 0 && older.length === 0 ? (
+        {cards.length === 0 && olderAll.length === 0 ? (
           <div className="publisher-card publisher-empty-state">
             <h3>No comics yet.</h3>
             <p>Use New comic to start your library.</p>
@@ -210,14 +259,14 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           <div className="comic-grid">
             {cards.map(({ comic, rows }) => (
               <button className="comic-card" key={comic.id} onClick={() => setView({ kind: "comic", comicId: comic.id })}>
-                <img className={`comic-cover ${comic.accent}`} src={coverImage(comic.id, 600, 400)} alt="" />
+                <RemoteImage className={`comic-cover ${comic.accent}`} src={coverImage(comic.id, 600, 400)} />
                 <span className="comic-card-copy"><strong>{comic.title}</strong><small>{comic.description || "No description"}</small><em>{rows.length} chapter{rows.length === 1 ? "" : "s"}</em></span>
               </button>
             ))}
-            {older.length > 0 ? (
+            {olderAll.length > 0 ? (
               <button className="comic-card" onClick={() => setView({ kind: "comic", comicId: unfiled.id })}>
-                <img className="comic-cover mint" src={coverImage("older-chapters", 600, 400)} alt="" />
-                <span className="comic-card-copy"><strong>Older chapters</strong><small>{older.length} published chapter{older.length === 1 ? "" : "s"}</small></span>
+                <RemoteImage className="comic-cover mint" src={coverImage("older-chapters", 600, 400)} />
+                <span className="comic-card-copy"><strong>Older chapters</strong><small>{older.length} active · {olderAll.length} total</small></span>
               </button>
             ) : null}
           </div>
@@ -232,32 +281,46 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   }
 
   if (view.kind === "comic") {
-    const rows = rowsFor(comic.id);
+    const allRows = rowsFor(comic.id);
+    const hidden = new Set(comic.id === "unfiled" ? unfiledHidden : comic.hidden ?? []);
+    const activeRows = allRows.filter((row) => !hidden.has(row.key));
+    const archivedRows = allRows.filter((row) => hidden.has(row.key));
+    const rows = showArchived ? allRows : activeRows;
     return (
       <section className="publisher-view">
         <div className="publisher-bar">
           <button className="publisher-back" onClick={() => setView({ kind: "comics" })}>← Comics</button>
-          {comic.id !== "unfiled" ? <button className="publisher-add" onClick={() => { setError(""); setView({ kind: "compose", comicId: comic.id }); }}><AtlasIcon name="plus" /> Add chapter</button> : null}
+          {comic.id !== "unfiled" ? <button className="publisher-add" onClick={() => openNewChapter(comic)}><AtlasIcon name="plus" /> Add chapter</button> : null}
         </div>
         <div className="comic-hero">
-          <img className={`comic-cover large ${comic.accent}`} src={coverImage(comic.id)} alt="" />
+          <RemoteImage className={`comic-cover large ${comic.accent}`} src={coverImage(comic.id)} />
           <div className="comic-hero-copy">
             <p className="publisher-overline">{comic.id === "unfiled" ? "Library" : "Comic"}</p>
             <h2>{comic.title}</h2>
             <p>{comic.description}</p>
-            <span>{rows.length} chapter{rows.length === 1 ? "" : "s"}</span>
+            <span>{activeRows.length} chapter{activeRows.length === 1 ? "" : "s"}</span>
           </div>
         </div>
-        <div className="comic-chapters-head"><h3>Chapters</h3><span>{rows.length}</span></div>
-        {catalog.isLoading && rows.length === 0 ? <NativeLoading compact label="Reading chapters…" /> : null}
-        {rows.length === 0 && !catalog.isLoading ? <p className="publisher-empty">No chapters in this comic.</p> : null}
+        <div className="comic-chapters-head">
+          <h3>Chapters</h3>
+          <span>{activeRows.length}{archivedRows.length > 0 ? ` · ${archivedRows.length} archived` : ""}</span>
+          {archivedRows.length > 0 ? <button className="publisher-link" onClick={() => setShowArchived((value) => !value)}>{showArchived ? "Hide archived" : "Show archived"}</button> : null}
+        </div>
+        {catalog.isLoading && allRows.length === 0 ? <NativeLoading compact label="Reading chapters…" /> : null}
+        {allRows.length === 0 && !catalog.isLoading ? <p className="publisher-empty">No chapters in this comic.</p> : null}
+        {allRows.length > 0 && rows.length === 0 ? <p className="publisher-empty">All chapters are archived.</p> : null}
         <div className="comic-chapter-list">
           {rows.map((row) => {
+            const archived = hidden.has(row.key);
             const state = row.job ? publishStageLabel(row.job.stage) : row.story?.free ? "Free" : row.story ? `${formatEther(row.story.price)} SEI` : "";
             return (
-              <button className="comic-chapter-row" key={row.key} onClick={() => setView({ kind: "chapter", comicId: comic.id, key: row.key })}>
+              <button className={`comic-chapter-row ${archived ? "archived" : ""}`} key={row.key} onClick={() => setView({ kind: "chapter", comicId: comic.id, key: row.key })}>
                 <span className="comic-chapter-num">{row.index}</span>
-                <span className="comic-chapter-copy"><strong>{row.title}</strong><small>{row.job ? row.job.message : row.story?.free ? "Free chapter" : "Paid chapter"}</small></span>
+                <span className="comic-chapter-copy">
+                  <strong>{row.title}</strong>
+                  <small>{row.job ? row.job.message : row.story?.free ? "Free chapter" : "Paid chapter"}{row.job?.revisionOf ? " · Revision" : ""}{archived ? " · Archived" : ""}</small>
+                </span>
+                {row.job?.revisionOf ? <span className="comic-revision-badge">Revision</span> : null}
                 <span className={`comic-chapter-state ${row.job?.stage ?? ""}`}>{state}</span>
               </button>
             );
@@ -271,11 +334,18 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     return (
       <section className="publisher-view">
         <div className="publisher-bar">
-          <button className="publisher-back" onClick={() => setView({ kind: "comic", comicId: comic.id })}>← {comic.title}</button>
+          <button className="publisher-back" onClick={() => { clearCompose(); setView({ kind: "comic", comicId: comic.id }); }}>← {comic.title}</button>
         </div>
+        {revision ? (
+          <div className="publisher-revision-note">
+            <span>Revision of Chapter {revision.index}</span>
+            <strong>{revision.title}</strong>
+            <p>This publishes a new chapter. The original stays on Sei and Arweave.</p>
+          </div>
+        ) : null}
         <div className="publisher-compose">
           <div className="publisher-card publisher-chapter">
-            <div className="publisher-card-head"><h3>New chapter</h3><span>{chapterIndex.padStart(2, "0")}</span></div>
+            <div className="publisher-card-head"><h3>{revision ? "New revision" : "New chapter"}</h3><span>{chapterIndex.padStart(2, "0")}</span></div>
             <label className={`publisher-file ${file ? "has-file" : ""}`}>
               <input type="file" onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
@@ -339,6 +409,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   }
   const job = row.job;
   const story = row.story;
+  const archived = Boolean(story && (comic.id === "unfiled" ? unfiledHidden : comic.hidden ?? []).includes(story.id));
   const active = job ? !["done", "error", "paused"].includes(job.stage) : false;
   const progress = job ? job.stage === "done" ? 100 : Math.max(4, (["queued", "preparing", "uploading-content", "signing", "uploading-manifest", "publishing", "confirming"].indexOf(job.stage) + 1) / 6 * 100) : 0;
   return (
@@ -349,9 +420,10 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
       <div className="publisher-card publisher-chapter-detail">
         <p className="publisher-overline">Chapter {row.index}</p>
         <h2>{row.title}</h2>
+        {job?.revisionOf ? <div className="publisher-revision-meta"><span>Revision of</span><code>{job.revisionOf}</code></div> : null}
         {job ? (
           <>
-            <div className="publisher-detail-state"><span className={`publisher-job-state ${job.stage}`}>{publishStageLabel(job.stage)}</span><span>{job.mode === "free" ? "Free" : `${job.price} SEI`}</span></div>
+            <div className="publisher-detail-state"><span className={`publisher-job-state ${job.stage}`}>{publishStageLabel(job.stage)}</span><span>{job.mode === "free" ? "Free" : `${job.price} SEI`}</span>{archived ? <span className="publisher-archived-chip">Archived</span> : null}</div>
             {active ? <><div className="publisher-progress"><i style={{ width: `${progress}%` }} /></div><p className="publisher-job-warning">Keep Motto open and stay online. This can take a few minutes.</p></> : null}
             <p>{job.message}</p>
             {job.error ? <p className="publisher-error">{job.error}</p> : null}
@@ -370,12 +442,15 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         ) : null}
         {story ? (
           <>
-            <div className="publisher-detail-state"><span className="publisher-job-state done">Published</span><span>{story.free ? "Free" : `${formatEther(story.price)} SEI`}</span></div>
+            <div className="publisher-detail-state"><span className="publisher-job-state done">Published</span><span>{story.free ? "Free" : `${formatEther(story.price)} SEI`}</span>{archived ? <span className="publisher-archived-chip">Archived</span> : null}</div>
             <div className="publisher-job-meta"><span>Chapter</span><code>{story.id}</code></div>
             <div className="publisher-detail-actions">
               <button className="publisher-publish" onClick={() => onOpenChapter(story.id)}>Open chapter</button>
+              <button className="publisher-secondary" onClick={() => startRevision(comic, story)}>New revision</button>
               <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${story.id}`)}>Copy link</button>
+              <button className="publisher-secondary" onClick={() => archiveChapter(comic, story.id, !archived)}>{archived ? "Restore chapter" : "Archive chapter"}</button>
             </div>
+            <p className="publisher-archive-note">Archiving only hides this chapter on this device. The Sei and Arweave copies stay available.</p>
           </>
         ) : null}
       </div>

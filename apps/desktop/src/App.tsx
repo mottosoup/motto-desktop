@@ -9,7 +9,7 @@ import { useNativeCatalog } from "./catalog.js";
 import { formatEther, type Hex } from "viem";
 import { WalletPage } from "./WalletPage.js";
 import { NativeLoading } from "./NativeLoading.js";
-import { coverImage } from "./images.js";
+import { coverImage, RemoteImage } from "./images.js";
 import { PublishOverlay } from "./PublishOverlay.js";
 import { usePublishJobs } from "./publish-jobs.js";
 
@@ -262,9 +262,9 @@ export function App() {
                     {featured ? <button className="native-hero-cta" onClick={() => setOpenChapter(featured.id)}>Read latest chapter</button> : recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
                   <div className="native-hero-art">
-                    <img src={coverImage("motto-signal", 260, 390)} alt="" />
-                    <img src={coverImage("motto-static", 260, 390)} alt="" />
-                    <img src={coverImage("motto-relay", 260, 390)} alt="" />
+                    <RemoteImage src={coverImage("motto-signal", 260, 390)} />
+                    <RemoteImage src={coverImage("motto-static", 260, 390)} />
+                    <RemoteImage src={coverImage("motto-relay", 260, 390)} />
                   </div>
                 </div>
                 <div className="native-open">
@@ -289,7 +289,7 @@ export function App() {
                   <div className="native-grid">
                     {[...catalog.data].reverse().map((chapter) => (
                       <button className="native-book" key={chapter.id} onClick={() => setOpenChapter(chapter.id)}>
-                        <img className="native-cover" src={coverImage(chapter.id)} alt="" />
+                        <RemoteImage className="native-cover" src={coverImage(chapter.id)} />
                         <strong>{chapter.title}</strong>
                         <small>Chapter {chapter.index} · {chapter.free ? "Free" : `${formatEther(chapter.price)} SEI`}</small>
                       </button>
@@ -299,7 +299,7 @@ export function App() {
                   <div className="native-grid">
                     {library.map((item) => (
                       <button className="native-book" key={item.chapterId} onClick={() => setOpenChapter(item.chapterId as Hex)}>
-                        <img className="native-cover" src={coverImage(item.chapterId)} alt="" />
+                        <RemoteImage className="native-cover" src={coverImage(item.chapterId)} />
                         <strong>{item.title}</strong>
                         <small>{item.publisher.slice(0, 6)}…{item.publisher.slice(-4)}</small>
                       </button>
@@ -321,7 +321,7 @@ export function App() {
                 <div className="native-grid">
                   {library.map((item) => (
                     <button className="native-book" key={item.chapterId} onClick={() => { setOpenChapter(item.chapterId as Hex); setTab("reader"); }}>
-                      <img className="native-cover" src={coverImage(item.chapterId)} alt="" />
+                      <RemoteImage className="native-cover" src={coverImage(item.chapterId)} />
                       <strong>{item.title}</strong>
                       <small>{item.publisher}</small>
                     </button>

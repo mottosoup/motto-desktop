@@ -73,6 +73,19 @@ async fn chain_status(proxy: String, rpc_url: String) -> Result<ChainStatus, Str
 }
 
 #[tauri::command]
+async fn remote_image(proxy: String, url: String) -> Result<String, String> {
+    if !url.starts_with("https://picsum.photos/seed/") {
+        return Err("Unsupported image URL".to_string());
+    }
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let bytes = tor
+        .get_bytes(&url, 8 * 1024 * 1024)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes)))
+}
+
+#[tauri::command]
 async fn arweave_get(proxy: String, gateway: String, tx_id: String) -> Result<String, String> {
     let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
     let url = format!("{}/{}", gateway.trim_end_matches('/'), tx_id);
@@ -334,6 +347,7 @@ pub fn run() {
             save_wallet_backup,
             arweave_balance,
             arweave_get_base64,
+            remote_image,
             arweave_post,
             sei_rpc,
             agent_status,
