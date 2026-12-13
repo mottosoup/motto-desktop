@@ -24,7 +24,7 @@ export function PublishOverlay() {
         <h2 id="pub-overlay-title">
           {overlayJob.stage === "done" ? "Chapter published." : overlayJob.stage === "error" ? "Publishing stopped." : "Publishing your chapter."}
         </h2>
-        <p>{overlayJob.title} · Chapter {overlayJob.chapterIndex}</p>
+        <p>{overlayJob.title} · Chapter {overlayJob.displayIndex ?? overlayJob.chapterIndex}</p>
         {active ? <div className="pub-progress"><i style={{ width: `${progress}%` }} /></div> : null}
         {active ? <p className="pub-overlay-warning">Keep Motto open and stay online. Publishing can take a few minutes and must not be interrupted.</p> : null}
         {overlayJob.stage === "paused" ? <p className="pub-overlay-warning">Publication is paused. Open your chapters and choose the file again to continue.</p> : null}

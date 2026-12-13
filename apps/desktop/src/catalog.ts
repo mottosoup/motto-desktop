@@ -35,7 +35,7 @@ type OnChainChapter = {
   exists: boolean;
 };
 
-async function fetchCatalog(publicClient: NonNullable<ReturnType<typeof usePublicClient>>, publisher: Address) {
+async function fetchCatalog(publicClient: NonNullable<ReturnType<typeof usePublicClient>>, publisher: Address, allChapters = false) {
   if (!marketAddress || !hasMarket) return [];
   const market = marketAddress;
   const ids = (await publicClient.readContract({
@@ -73,8 +73,12 @@ async function fetchCatalog(publicClient: NonNullable<ReturnType<typeof usePubli
     }
   }
 
+  const candidates = allChapters
+    ? [...new Map(onChain.filter((entry): entry is { id: Hex; chapter: OnChainChapter } => Boolean(entry)).map((entry) => [entry.id, entry])).values()]
+    : [...byIndex.values()];
+
   const rows = await Promise.all(
-    [...byIndex.values()].map(async ({ id, chapter }) => {
+    candidates.map(async ({ id, chapter }) => {
       try {
         const raw = await fetchJson(arweaveIdFromBytes32(chapter.manifestTxId));
         const manifest = parseManifest(raw);
@@ -103,15 +107,17 @@ async function fetchCatalog(publicClient: NonNullable<ReturnType<typeof usePubli
       }
     }),
   );
-  return rows.filter((row): row is NativeCatalogChapter => row !== undefined).sort((a, b) => a.index - b.index);
+  return rows
+    .filter((row): row is NativeCatalogChapter => row !== undefined)
+    .sort((a, b) => a.index - b.index || a.publishedAt - b.publishedAt);
 }
 
-export function useNativeCatalog(publisher?: Address) {
+export function useNativeCatalog(publisher?: Address, allChapters = false) {
   const publicClient = usePublicClient({ chainId: sei.id });
   return useQuery({
-    queryKey: ["native-catalog", sei.id, publisher],
+    queryKey: ["native-catalog", sei.id, publisher, allChapters],
     enabled: Boolean(publisher && publicClient && hasMarket),
-    queryFn: () => fetchCatalog(publicClient!, publisher!),
+    queryFn: () => fetchCatalog(publicClient!, publisher!, allChapters),
     staleTime: 60_000,
     retry: 1,
   });

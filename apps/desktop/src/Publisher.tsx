@@ -51,7 +51,7 @@ function fileSize(bytes: number): string {
 export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) => void }) {
   const { address, walletClient, arweaveJwk } = useNativeWallet();
   const { jobs, start, resume } = usePublishJobs();
-  const catalog = useNativeCatalog(address);
+  const catalog = useNativeCatalog(address, true);
   const stories = catalog.data ?? [];
   const [comics, setComics] = useState<Comic[]>(loadComics);
   const [view, setView] = useState<View>({ kind: "comics" });
@@ -61,6 +61,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [chapterIndex, setChapterIndex] = useState("1");
+  const [chainChapterIndex, setChainChapterIndex] = useState(1);
   const [mode, setMode] = useState<"free" | "paid">("free");
   const [price, setPrice] = useState("1");
   const [agentJson, setAgentJson] = useState("");
@@ -101,7 +102,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
       seen.add(key);
       rows.push({
         key,
-        index: job.chapterIndex,
+        index: job.displayIndex ?? job.chapterIndex,
         title: job.title,
         job,
         story: job.chapterId ? stories.find((story) => story.id === job.chapterId) : undefined,
@@ -112,7 +113,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         if (seen.has(story.id)) continue;
         if (jobs.some((job) => job.chapterId === story.id && job.comicId)) continue;
         seen.add(story.id);
-        rows.push({ key: story.id, index: story.index, title: story.title, story });
+        const storyJob = jobs.find((job) => job.chapterId === story.id);
+        rows.push({ key: story.id, index: storyJob?.displayIndex ?? story.index, title: story.title, story });
       }
     }
     return rows.sort((a, b) => a.index - b.index);
@@ -126,6 +128,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     setFile(null);
     setTitle("");
     setChapterIndex("1");
+    setChainChapterIndex(1);
     setMode("free");
     setPrice("1");
     setAgentJson("");
@@ -137,18 +140,30 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     setRevision(null);
   }
 
+  function nextChainIndex(): number {
+    return Math.max(0, ...stories.map((story) => story.index), ...jobs.map((job) => job.chapterIndex)) + 1;
+  }
+
+  function nextDisplayIndex(comicId: string): number {
+    return Math.max(0, ...rowsFor(comicId).map((row) => row.index)) + 1;
+  }
+
   function openNewChapter(comic: Comic) {
     clearCompose();
+    setChapterIndex(String(nextDisplayIndex(comic.id)));
+    setChainChapterIndex(nextChainIndex());
     setView({ kind: "compose", comicId: comic.id });
   }
 
   function startRevision(comic: Comic, story: NativeCatalogChapter) {
+    const displayIndex = rowsFor(comic.id).find((row) => row.story?.id === story.id)?.index ?? story.index;
     clearCompose();
     setTitle(story.title);
-    setChapterIndex(String(story.index));
+    setChapterIndex(String(displayIndex));
+    setChainChapterIndex(story.index);
     setMode(story.free ? "free" : "paid");
     setPrice(story.free ? "1" : formatEther(story.price));
-    setRevision({ id: story.id, title: story.title, index: story.index });
+    setRevision({ id: story.id, title: story.title, index: displayIndex });
     setView({ kind: "compose", comicId: comic.id });
   }
 
@@ -174,8 +189,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   async function preparePaid() {
     setError("");
     if (!file || !address || !marketAddress) return setError("Choose a chapter file and unlock your wallet.");
-    const index = Number(chapterIndex);
-    if (!Number.isSafeInteger(index) || index < 0) return setError("Chapter number must be a non-negative integer.");
+    const index = chainChapterIndex;
+    if (!Number.isSafeInteger(index) || index < 1) return setError("Chapter index allocation failed.");
     setStatus("Preparing chapter ID…");
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -206,12 +221,15 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     if (!hasMarket || !marketAddress) return setError("Market address is not configured.");
     if (!file || !arweaveJwk || !address || !walletClient) return setError("Unlock your wallet and choose a chapter file.");
     try {
+      const displayIndex = Number(chapterIndex);
+      if (!Number.isSafeInteger(displayIndex) || displayIndex < 1) return setError("Chapter number must be a positive whole number.");
       await start({
         comicId: comic.id,
         revisionOf: revision?.id,
         file,
         title,
-        chapterIndex,
+        chapterIndex: String(chainChapterIndex),
+        displayIndex,
         mode,
         price,
         agentJson,

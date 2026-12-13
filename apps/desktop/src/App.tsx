@@ -232,7 +232,7 @@ export function App() {
         {activePublish ? (
           <button className="native-publish-pill" onClick={() => { requestPublisherChapters(); setTab("publisher"); }}>
             <span className="dot" />
-            {activePublish.stage === "error" ? "Publishing stopped" : activePublish.stage === "paused" ? "Publishing paused" : `Publishing Chapter ${activePublish.chapterIndex}`}
+            {activePublish.stage === "error" ? "Publishing stopped" : activePublish.stage === "paused" ? "Publishing paused" : `Publishing Chapter ${activePublish.displayIndex ?? activePublish.chapterIndex}`}
           </button>
         ) : null}
         <div className="native-rail-spacer" />

@@ -39,6 +39,7 @@ export type PublishJob = {
   fileName: string;
   title: string;
   chapterIndex: number;
+  displayIndex?: number | undefined;
   comicId?: string | undefined;
   revisionOf?: Hex | undefined;
   mode: "free" | "paid";
@@ -69,6 +70,7 @@ type StartInput = {
   file: File;
   title: string;
   chapterIndex: string;
+  displayIndex?: number | undefined;
   comicId?: string | undefined;
   revisionOf?: Hex | undefined;
   mode: "free" | "paid";
@@ -408,9 +410,18 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     async (input: StartInput) => {
       if (!address || !arweaveJwk) throw new Error("Unlock your wallet first.");
-      const index = Number(input.chapterIndex);
+      const chapterText = input.chapterIndex.trim();
+      if (!/^\d+$/.test(chapterText)) throw new Error("Chapter index must be a whole number.");
+      const index = Number(chapterText);
       if (!Number.isSafeInteger(index) || index < 0) throw new Error("Chapter index must be a non-negative integer.");
+      if (input.displayIndex !== undefined && (!Number.isSafeInteger(input.displayIndex) || input.displayIndex < 1)) {
+        throw new Error("Chapter number must be a positive whole number.");
+      }
       if (input.mode === "paid") {
+        const priceText = input.price.trim();
+        if (!/^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/.test(priceText) || parseEther(priceText) <= 0n) {
+          throw new Error("Enter a price greater than 0, up to 18 decimals.");
+        }
         const descriptors = (JSON.parse(input.agentJson) as unknown[]).map((value) => AgentDescriptorSchema.parse(value));
         for (const descriptor of descriptors) {
           if (!(await verifyAgentDescriptor(descriptor))) throw new Error("Agent descriptor signature invalid");
@@ -425,6 +436,7 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
         fileName: input.file.name,
         title: input.title || input.file.name,
         chapterIndex: index,
+        displayIndex: input.displayIndex,
         mode: input.mode,
         price: input.price,
         agentJson: input.agentJson,
