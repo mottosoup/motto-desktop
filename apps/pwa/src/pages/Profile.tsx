@@ -28,7 +28,6 @@ export function ProfilePage() {
       return;
     }
     setRestoring(true);
-    setRestoreStatus("Checking your purchases on Sei…");
     let found = 0;
     let needKey = 0;
     try {
@@ -36,6 +35,11 @@ export function ProfilePage() {
         ...follows.map((publisher) => publisher.address),
         ...loadLibrary().map((item) => item.publisher),
       ])] as `0x${string}`[];
+      if (publishers.length === 0) {
+        setRestoreStatus("No publishers to search. Follow the publisher or open a known chapter first, then restore again.");
+        return;
+      }
+      setRestoreStatus("Checking your purchases on Sei…");
       for (const publisher of publishers) {
         const chapters = await fetchCatalog(publicClient, publisher);
         for (const chapter of chapters) {
@@ -113,13 +117,13 @@ export function ProfilePage() {
       <Link className="profile-row" to="/library"><Icon name="book" /><span>Library</span><small>{loadLibrary().length} chapter{loadLibrary().length === 1 ? "" : "s"}</small></Link>
       <Link className="profile-row" to="/downloads"><Icon name="download" /><span>Downloads</span><small>Offline chapters</small></Link>
       <button className="profile-row" disabled={restoring} onClick={() => void restore()}>
-        <Icon name="shield" /><span>{restoring ? "Restoring…" : "Restore purchases"}</span><small>Wallet-based</small>
+        <Icon name="shield" /><span>{restoring ? "Restoring…" : "Restore purchases"}</span><small>Known publishers</small>
       </button>
-      {restoreStatus ? <p className="fine">{restoreStatus}</p> : null}
       <div className="notice neutral">
         <Icon name="shield" />
-        <span><b>Motto never asks for your seed phrase.</b> Connect the wallet you used to buy.</span>
+        <span><b>Motto never asks for your seed phrase.</b> Connect the wallet you used to buy. Restore searches publishers you follow and publishers already in your library; it cannot discover a publisher you have never followed or opened.</span>
       </div>
+      {restoreStatus ? <p className="fine">{restoreStatus}</p> : null}
       <p className="fine">The Reader PWA uses ordinary HTTPS. It is not a privacy client.</p>
       {restoring ? <ActionOverlay title="Restoring purchases" message={restoreStatus || "Checking your wallet on Sei…"} /> : null}
     </section>

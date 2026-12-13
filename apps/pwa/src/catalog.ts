@@ -137,3 +137,46 @@ export function usePublisherCatalog(publisher?: Address) {
     retry: 1,
   });
 }
+
+export type ChapterRevisions = {
+  latestId: Hex;
+  latestAt: number;
+  count: number;
+};
+
+export async function fetchChapterRevisions(
+  publicClient: NonNullable<ReturnType<typeof usePublicClient>>,
+  publisher: Address,
+  chapterIndex: number,
+): Promise<ChapterRevisions> {
+  if (!marketAddress || !hasMarket) throw new Error("Market address missing");
+  const market = marketAddress;
+  const ids = (await publicClient.readContract({
+    address: market,
+    abi: mottoMarketAbi,
+    functionName: "getPublisherChapters",
+    args: [publisher],
+  })) as readonly Hex[];
+  const chapters = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const chapter = (await publicClient.readContract({
+          address: market,
+          abi: mottoMarketAbi,
+          functionName: "getChapter",
+          args: [id],
+        })) as OnChainChapter;
+        return chapter.exists && Number(chapter.chapterIndex) === chapterIndex
+          ? { id, publishedAt: Number(chapter.publishedAt) }
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  const matches = chapters
+    .filter((entry): entry is { id: Hex; publishedAt: number } => entry !== undefined)
+    .sort((a, b) => b.publishedAt - a.publishedAt || b.id.localeCompare(a.id));
+  if (!matches[0]) throw new Error("No revisions found for this chapter.");
+  return { latestId: matches[0].id, latestAt: matches[0].publishedAt, count: matches.length };
+}

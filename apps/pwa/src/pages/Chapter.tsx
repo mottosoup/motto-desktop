@@ -23,6 +23,7 @@ import {
   verifyManifest,
 } from "@motto/protocol";
 import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "../arweave.js";
+import { fetchChapterRevisions } from "../catalog.js";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
 import { LoadingScreen } from "../components/LoadingScreen.js";
@@ -82,6 +83,35 @@ export function ChapterPage() {
   const [passwordRequired, setPasswordRequired] = useState(false);
   const readRef = useRef("");
   const readerRef = useRef<HTMLDivElement>(null);
+  const checkoutCloseRef = useRef<HTMLButtonElement>(null);
+  const checkoutSheetRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showCheckout) return;
+    checkoutCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowCheckout(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = checkoutSheetRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable || focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [showCheckout]);
 
   const chapterQuery = useReadContract({
     chainId: sei.id,
@@ -92,6 +122,18 @@ export function ChapterPage() {
     query: { enabled: Boolean(hasMarket && chapterId) },
   });
   const chapter = chapterQuery.data as Chapter | undefined;
+  const paidChapter = Boolean(chapter && !chapter.free);
+  const revisionsQuery = useQuery({
+    queryKey: ["chapter-revisions", sei.id, chapter?.publisher, chapter?.chapterIndex.toString()],
+    enabled: Boolean(paidChapter && chapter?.exists && publicClient && marketAddress),
+    queryFn: () => fetchChapterRevisions(publicClient!, chapter!.publisher, Number(chapter!.chapterIndex)),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const superseded = Boolean(
+    paidChapter && revisionsQuery.data && revisionsQuery.data.latestId.toLowerCase() !== chapterId?.toLowerCase(),
+  );
+  const revisionUnavailable = Boolean(paidChapter && revisionsQuery.isError);
 
   const purchaseQuery = useReadContract({
     chainId: sei.id,
@@ -341,6 +383,14 @@ export function ChapterPage() {
   }, [purchase?.exists, purchase?.released, purchase?.refunded, purchaseQuery.refetch]);
 
   async function buy() {
+    if (superseded) {
+      setError("This is an outdated revision. Open the latest revision before buying.");
+      return;
+    }
+    if (revisionUnavailable || revisionsQuery.isLoading) {
+      setError("Could not verify this is the latest revision. Wait for the check and try again.");
+      return;
+    }
     if (!chapter || !manifest || manifest.type !== "motto.chapter.paid") return;
     if (!address || !walletClient || !publicClient || !marketAddress) {
       setError("Connect an external wallet first.");
@@ -353,7 +403,7 @@ export function ChapterPage() {
         await switchChainAsync({ chainId: sei.id });
       } catch (cause) {
         setBuying(false);
-        setError(cause instanceof Error ? cause.message : "Switch your wallet to Sei testnet.");
+        setError(cause instanceof Error ? cause.message : `Switch your wallet to ${sei.name}.`);
         return;
       }
     }
@@ -451,6 +501,7 @@ export function ChapterPage() {
                 {paid ? <span className="chip price-chip">{priceLabel(chapter.price)}</span> : <span className="chip mint">Free</span>}
                 {paid && released && !contentUrl ? <span className="chip apricot">Key needed</span> : owned ? <span className="chip mint">{paid ? "Owned" : "Saved"}</span> : null}
                 {pending ? <span className="chip apricot">Preparing</span> : null}
+                {superseded ? <span className="chip apricot">Outdated revision</span> : null}
               </div>
               <p className="title-desc">
                 {paid
@@ -464,6 +515,19 @@ export function ChapterPage() {
 
           {error ? <div className="notice danger"><Icon name="warning" /><span>{error}</span></div> : null}
           {status ? <p className="status">{status}</p> : null}
+          {superseded ? (
+            <div className="notice warning">
+              <Icon name="warning" />
+              <span>This is an older revision. Buying it is disabled.</span>
+              <Link className="text-btn" to={`/chapter/${revisionsQuery.data!.latestId}`}>Open latest revision</Link>
+            </div>
+          ) : revisionUnavailable ? (
+            <div className="notice danger">
+              <Icon name="warning" />
+              <span>Could not verify whether this is the latest revision. Purchasing is blocked.</span>
+              <button className="text-btn" onClick={() => void revisionsQuery.refetch()}>Retry</button>
+            </div>
+          ) : null}
 
           {passwordRequired ? (
             <form className="password-gate" onSubmit={(event) => {
@@ -518,6 +582,12 @@ export function ChapterPage() {
                 </button>
                 {status ? <p className="status">{status}</p> : null}
               </div>
+            ) : superseded ? (
+              <Link className="btn primary" to={`/chapter/${revisionsQuery.data!.latestId}`}>Open latest revision</Link>
+            ) : revisionUnavailable ? (
+              <button className="btn primary" onClick={() => void revisionsQuery.refetch()}>Retry revision check</button>
+            ) : revisionsQuery.isLoading ? (
+              <button className="btn primary" disabled>Checking latest revision…</button>
             ) : (
               <>
                 <button className="btn primary" onClick={() => setShowCheckout(true)}>
@@ -545,20 +615,21 @@ export function ChapterPage() {
               <div className="detail-row"><span>Delivery</span><strong>{paid ? "Network agent" : "Direct from Arweave"}</strong></div>
               <div className="detail-row"><span>Content hash</span><strong>{chapter.contentHash.slice(0, 10)}…</strong></div>
               <div className="detail-row"><span>Manifest</span><strong>{chapter.manifestTxId.slice(0, 10)}…</strong></div>
-              <div className="detail-row"><span>Network</span><strong>Sei testnet</strong></div>
+              <div className="detail-row"><span>Network</span><strong>{sei.name}</strong></div>
             </div>
           </aside>
         </div>
       ) : null}
 
       {showCheckout && manifest && chapter && paid ? (
-        <div className="sheet-layer" role="dialog" aria-modal="true">
-          <div className="sheet">
+        <div className="sheet-layer" role="dialog" aria-modal="true" aria-labelledby="checkout-title" onClick={(event) => { if (event.target === event.currentTarget) setShowCheckout(false); }}>
+          <div className="sheet" ref={checkoutSheetRef}>
             <div className="sheet-handle" />
             <div className="sheet-head">
-              <h2>Checkout</h2>
-              <button className="icon-btn" onClick={() => setShowCheckout(false)} aria-label="Close"><Icon name="close" /></button>
+              <h2 id="checkout-title">Checkout</h2>
+              <button ref={checkoutCloseRef} className="icon-btn" onClick={() => setShowCheckout(false)} aria-label="Close"><Icon name="close" /></button>
             </div>
+            {error ? <div className="notice danger"><Icon name="warning" /><span>{error}</span></div> : null}
             <div className="checkout-card">
               <div className="checkout-item">
                 <Cover title={manifest.title} seed={chapterId} />

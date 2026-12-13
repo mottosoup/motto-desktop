@@ -5,6 +5,7 @@ import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
 import { LoadingScreen } from "../components/LoadingScreen.js";
 import { usePublisherCatalog } from "../catalog.js";
+import { sei } from "../config.js";
 import {
   currentPublisher,
   loadFollows,
@@ -93,7 +94,7 @@ export function Home() {
             <div className="title-meta">
               {latest.free ? <span className="chip mint">Free</span> : <span className="chip">Paid chapter</span>}
               <span className={`chip${latest.free ? "" : " price-chip"}`}>{latest.free ? "No wallet" : priceLabel(latest.price)}</span>
-              <span className="chip">Sei testnet</span>
+              <span className="chip">{sei.name}</span>
             </div>
             <div className="home-hero-actions">
               <Link className="btn lilac" to={`/chapter/${latest.id}`}>Read chapter</Link>
@@ -153,7 +154,7 @@ export function Home() {
         </div>
         <div className="detail-list">
           <div className="detail-row"><span>Chapters</span><strong>{chapters.length}</strong></div>
-          <div className="detail-row"><span>Network</span><strong>Sei testnet</strong></div>
+          <div className="detail-row"><span>Network</span><strong>{sei.name}</strong></div>
           <div className="detail-row"><span>Discovery</span><strong>None</strong></div>
         </div>
         <div className="notice neutral">
