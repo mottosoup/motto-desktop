@@ -241,7 +241,6 @@ export function App() {
       <main className="native-main">
         <header className="native-head">
           <div>
-            <p className="native-kicker">Motto Desktop</p>
             <h1>{current.title}</h1>
             <p>{current.copy}</p>
           </div>

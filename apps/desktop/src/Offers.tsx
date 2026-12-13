@@ -169,11 +169,8 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
 
   return (
     <section className="panel">
-      <h2>Open agent offer</h2>
-      <p>
-        Open a public Sei offer for a paid chapter. Agents apply with a signed descriptor hosted on Arweave.
-        The publisher app verifies each descriptor and can use the applications as key-grant recipients.
-      </p>
+      <h2>Agent offer</h2>
+      <p>Open an offer, then load verified applications.</p>
       <label>
         Chapter ID
         <input value={chapterId} onChange={(event) => setChapterId(event.target.value)} placeholder="0x…" />
@@ -192,9 +189,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
           <input value={minutes} onChange={(event) => setMinutes(event.target.value)} inputMode="numeric" />
         </label>
       </div>
-      <button disabled={!address || !walletClient} onClick={openOffer}>
-        Open offer
-      </button>
+      <button disabled={!address || !walletClient} onClick={openOffer}>Open offer</button>
       {offerId ? (
         <div className="update-card">
           <code>{offerId}</code>
