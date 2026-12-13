@@ -120,7 +120,7 @@ Arweave stores:
 
 - publisher profile document,
 - per-chapter signed manifest,
-- encrypted paid content or plaintext free content,
+- encrypted paid content, or encrypted free content with a client-embedded default key or a publisher-selected password,
 - cover and profile assets.
 
 Gateways are availability layers, not trust anchors.
@@ -309,10 +309,14 @@ wrappedKey = HPKE.Seal(buyerHpkePublicKey, K, info)
 
 ### 6.2 Free chapters
 
-- Upload the original image or archive to Arweave.
-- No encryption, no key, no agent, no purchase, no wallet.
-- `contentHash = sha256(content)`.
+- Free chapters require no agent, purchase, or wallet.
+- Upload XChaCha20-Poly1305 ciphertext to Arweave.
+- The key is derived with PBKDF2-HMAC-SHA256 from a public client-embedded default password, or a publisher-selected chapter/comic password and a random per-chapter salt.
+- `contentHash = sha256(ciphertext)`, `plaintextHash = sha256(plaintext)`.
+- The signed manifest records the KDF salt, iteration count, access mode (`default` or `password`), and optional password scope/comic id.
 - Publish a free chapter event on Sei for indexing.
+- Clients prompt only for publisher-selected passwords; default-encrypted chapters unlock automatically.
+- Default-key encryption is scanning and casual-copy resistance, not DRM: every client can decrypt it.
 - Free content is public and permanent.
 - Publisher is responsible for rights and legality.
 - No platform takedown or moderation.
@@ -714,7 +718,7 @@ Real SLA requires a bond and slashing in a later trust system.
 
 ## 10. Publishing flow
 
-1. Publisher encrypts paid content or prepares free content.
+1. Publisher encrypts paid content and free content, then prepares the signed manifest.
 2. Uploads content to Arweave.
 3. Computes `contentHash`, `plaintextHash`, and `chapterId`.
 4. For paid chapters, app creates an agent offer.

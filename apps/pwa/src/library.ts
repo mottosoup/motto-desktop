@@ -4,6 +4,7 @@ export type LibraryItem = {
   publisher: string;
   content: string;
   savedAt: number;
+  needsKey?: boolean;
 };
 
 const KEY = "motto.library";

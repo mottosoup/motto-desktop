@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_FREE_PASSWORD,
+  buildFreeManifest,
   computeChapterId,
   contentAd,
   decryptContent,
+  decryptFreeContent,
+  prepareFreeContent,
   encryptContent,
   generateHpkeKeyPair,
   grantInfo,
@@ -127,6 +131,67 @@ describe("HPKE", () => {
         }),
       }),
     ).toThrow();
+  });
+});
+
+describe("encrypted free chapters", () => {
+  it("round-trips generated passwords and signs encryption metadata", async () => {
+    const plaintext = new TextEncoder().encode("free chapter");
+    const prepared = prepareFreeContent({
+      plaintext,
+      password: DEFAULT_FREE_PASSWORD,
+      chainId: 1328,
+      contract,
+      publisher: account.address,
+      chapterIndex: 1,
+    });
+    const decrypted = decryptFreeContent({
+      ciphertext: prepared.ciphertext,
+      password: DEFAULT_FREE_PASSWORD,
+      salt: prepared.salt,
+      iterations: prepared.iterations,
+      plaintextHash: prepared.plaintextHash,
+      chainId: 1328,
+      contract,
+      publisher: account.address,
+      chapterIndex: 1,
+    });
+    expect(new TextDecoder().decode(decrypted)).toBe("free chapter");
+    const manifest = await buildFreeManifest({
+      publisher: account.address,
+      chapterIndex: 1,
+      title: "Free chapter",
+      content: "ar://ciphertext",
+      prepared,
+      access: "password",
+      passwordScope: "chapter",
+      chainId: 1328,
+      contract,
+      account,
+    });
+    expect(manifest.type).toBe("motto.chapter.free");
+    expect(manifest.encryption).toBe("xchacha20poly1305");
+    expect(manifest.access).toBe("password");
+    expect(manifest.plaintextHash).toBe(prepared.plaintextHash);
+    expect(manifest.contentHash).toBe(prepared.contentHash);
+    expect(await verifyManifest(manifest)).toBe(true);
+  });
+
+  it("changes the ciphertext hash for identical revisions", () => {
+    const plaintext = new TextEncoder().encode("same pages");
+    const input = {
+      plaintext,
+      password: DEFAULT_FREE_PASSWORD,
+      chainId: 1328,
+      contract,
+      publisher: account.address,
+      chapterIndex: 1,
+    };
+    const first = prepareFreeContent(input);
+    const second = prepareFreeContent(input);
+    expect(first.plaintextHash).toBe(second.plaintextHash);
+    expect(first.contentHash).not.toBe(second.contentHash);
+    expect(first.salt).not.toBe(second.salt);
   });
 });
 

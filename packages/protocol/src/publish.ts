@@ -8,7 +8,14 @@ import {
   sealToPublicKey,
 } from "./hpke.js";
 import { signManifest } from "./manifest.js";
-import type { AgentDescriptor, ChapterManifest, ChapterManifestPayload } from "./types.js";
+import type { PreparedFreeContent } from "./free.js";
+import type {
+  AgentDescriptor,
+  ChapterManifest,
+  ChapterManifestPayload,
+  FreeAccess,
+  PasswordScope,
+} from "./types.js";
 import { sha256, type Address, type Hex, type LocalAccount } from "viem";
 
 export type PaidChapterContent = {
@@ -108,12 +115,20 @@ export async function buildFreeManifest(input: {
   chapterIndex: number;
   title: string;
   content: string;
-  plaintext: Uint8Array;
+  plaintext?: Uint8Array;
+  prepared?: PreparedFreeContent;
+  access?: FreeAccess | undefined;
+  passwordScope?: PasswordScope | undefined;
+  comicId?: string | undefined;
   chainId: number;
   contract: Address;
   account: LocalAccount;
 }): Promise<ChapterManifest> {
-  const contentHash = sha256(input.plaintext);
+  if (input.access === "password" && input.passwordScope === "comic" && !input.comicId) {
+    throw new Error("comic password scope requires a comic id");
+  }
+  const contentHash = input.prepared?.contentHash ?? (input.plaintext ? sha256(input.plaintext) : undefined);
+  if (!contentHash) throw new Error("chapter content missing");
   const chapterId = computeChapterId({
     chainId: input.chainId,
     contract: input.contract,
@@ -121,6 +136,27 @@ export async function buildFreeManifest(input: {
     contentHash,
     chapterIndex: input.chapterIndex,
   });
+  if (input.prepared) {
+    const payload: ChapterManifestPayload = {
+      version: 1,
+      type: "motto.chapter.free",
+      publisher: input.publisher,
+      chapterId,
+      chapterIndex: input.chapterIndex,
+      title: input.title,
+      price: "0",
+      content: input.content,
+      contentHash,
+      plaintextHash: input.prepared.plaintextHash,
+      encryption: "xchacha20poly1305",
+      salt: input.prepared.salt,
+      iterations: input.prepared.iterations,
+      access: input.access ?? "default",
+      ...(input.passwordScope ? { passwordScope: input.passwordScope } : {}),
+      ...(input.comicId ? { comicId: input.comicId } : {}),
+    };
+    return signManifest(input.account, payload);
+  }
   const payload: ChapterManifestPayload = {
     version: 1,
     type: "motto.chapter.free",

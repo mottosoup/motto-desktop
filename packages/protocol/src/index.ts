@@ -4,6 +4,7 @@ export * from "./chapter.js";
 export * from "./context.js";
 export * from "./contracts.js";
 export * from "./encoding.js";
+export * from "./free.js";
 export * from "./hpke.js";
 export * from "./manifest.js";
 export * from "./types.js";

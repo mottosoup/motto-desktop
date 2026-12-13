@@ -10,7 +10,10 @@ import {
   selectedAgents,
   verifyAgentDescriptor,
   type ChapterManifest,
+  type FreeAccess,
+  type PasswordScope,
   type PaidChapterContent,
+  type PreparedFreeContent,
 } from "@motto/protocol";
 import { parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
@@ -42,6 +45,10 @@ export type PublishJob = {
   displayIndex?: number | undefined;
   comicId?: string | undefined;
   revisionOf?: Hex | undefined;
+  freeSalt?: string | undefined;
+  freeIterations?: number | undefined;
+  access?: FreeAccess | undefined;
+  passwordScope?: PasswordScope | undefined;
   mode: "free" | "paid";
   price: string;
   agentJson: string;
@@ -73,6 +80,9 @@ type StartInput = {
   displayIndex?: number | undefined;
   comicId?: string | undefined;
   revisionOf?: Hex | undefined;
+  preparedFree?: PreparedFreeContent | undefined;
+  access?: FreeAccess | undefined;
+  passwordScope?: PasswordScope | undefined;
   mode: "free" | "paid";
   price: string;
   agentJson: string;
@@ -235,6 +245,16 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
                 plaintextHash: job.plaintextHash,
               }
             : undefined;
+        let freePrepared: PreparedFreeContent | undefined =
+          job.mode === "free" && record.preparedCiphertext && job.contentHash && job.plaintextHash && job.freeSalt && job.freeIterations
+            ? {
+                ciphertext: new Uint8Array(await record.preparedCiphertext.arrayBuffer()),
+                salt: job.freeSalt,
+                iterations: job.freeIterations,
+                contentHash: job.contentHash,
+                plaintextHash: job.plaintextHash,
+              }
+            : undefined;
 
         if (!job.manifestJson) {
           if (job.mode === "paid" && !prepared) {
@@ -269,12 +289,14 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
           }
 
           if (!job.contentTx) {
-            if (job.mode === "free" && !record.file) {
+            if (job.mode === "free" && !freePrepared && !record.file) {
               await patch(job, { stage: "paused", message: "Choose the chapter file again to continue." });
               return;
             }
             job = await patch(job, { stage: "uploading-content", message: "Uploading content to Arweave…" });
-            const bytes = job.mode === "paid" ? prepared!.ciphertext : new Uint8Array(await record.file!.arrayBuffer());
+            const bytes = job.mode === "paid"
+              ? prepared!.ciphertext
+              : freePrepared?.ciphertext ?? new Uint8Array(await record.file!.arrayBuffer());
             const contentTx = await uploadData(arweaveJwk, bytes);
             job = await patch(job, { contentTx, message: "Content uploaded. Signing the manifest…" });
           }
@@ -282,17 +304,22 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
           job = await patch(job, { stage: "signing", message: "Signing the manifest…" });
           let manifest: ChapterManifest;
           if (job.mode === "free") {
-            if (!record.file) {
+            const bytes = freePrepared ? undefined : record.file ? new Uint8Array(await record.file.arrayBuffer()) : undefined;
+            if (!freePrepared && !bytes) {
               await patch(job, { stage: "paused", message: "Choose the chapter file again to continue." });
               return;
             }
-            const bytes = new Uint8Array(await record.file.arrayBuffer());
             manifest = await buildFreeManifest({
               publisher: address,
               chapterIndex: job.chapterIndex,
               title: job.title,
               content: `ar://${job.contentTx}`,
-              plaintext: bytes,
+              ...(freePrepared ? {
+                prepared: freePrepared,
+                access: job.access,
+                passwordScope: job.passwordScope,
+                comicId: job.passwordScope === "comic" ? job.comicId : undefined,
+              } : { plaintext: bytes! }),
               chainId: sei.id,
               contract: marketAddress,
               account: signerFor(address, walletClient, account),
@@ -442,18 +469,24 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
         agentJson: input.agentJson,
         comicId: input.comicId,
         revisionOf: input.revisionOf,
+        freeSalt: input.preparedFree?.salt,
+        freeIterations: input.preparedFree?.iterations,
+        access: input.access,
+        passwordScope: input.passwordScope,
         stage: "queued",
         message: "Waiting to start…",
         chapterId: input.preparedChapterId,
-        contentHash: input.prepared?.contentHash,
-        plaintextHash: input.prepared?.plaintextHash,
+        contentHash: input.preparedFree?.contentHash ?? input.prepared?.contentHash,
+        plaintextHash: input.preparedFree?.plaintextHash ?? input.prepared?.plaintextHash,
         createdAt: now,
         updatedAt: now,
       };
       const record: JobRecord = {
         job,
         file: input.file,
-        preparedCiphertext: input.prepared ? new Blob([input.prepared.ciphertext as BlobPart]) : undefined,
+        preparedCiphertext: input.preparedFree
+          ? new Blob([input.preparedFree.ciphertext as BlobPart])
+          : input.prepared ? new Blob([input.prepared.ciphertext as BlobPart]) : undefined,
         preparedKey: input.prepared ? bytesToBase64(input.prepared.key) : undefined,
       };
       records.current.set(id, record);

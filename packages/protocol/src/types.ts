@@ -33,6 +33,13 @@ export const FreeManifestPayloadSchema = z.object({
   ...baseManifest,
   type: z.literal("motto.chapter.free"),
   price: z.literal("0"),
+  plaintextHash: hex32.optional(),
+  encryption: z.literal("xchacha20poly1305").optional(),
+  salt: base64url.optional(),
+  iterations: z.number().int().positive().optional(),
+  access: z.union([z.literal("default"), z.literal("password")]).optional(),
+  passwordScope: z.union([z.literal("chapter"), z.literal("comic")]).optional(),
+  comicId: z.string().min(1).max(128).optional(),
 });
 
 export const ChapterManifestPayloadSchema = z.discriminatedUnion("type", [
@@ -74,6 +81,8 @@ export const PublisherProfileSchema = z.object({
 export type AgentGrant = z.infer<typeof AgentGrantSchema>;
 export type PaidManifestPayload = z.infer<typeof PaidManifestPayloadSchema>;
 export type FreeManifestPayload = z.infer<typeof FreeManifestPayloadSchema>;
+export type FreeAccess = "default" | "password";
+export type PasswordScope = "chapter" | "comic";
 export type ChapterManifestPayload = z.infer<typeof ChapterManifestPayloadSchema>;
 export type ChapterManifest = z.infer<typeof ChapterManifestSchema>;
 export type AgentDescriptor = z.infer<typeof AgentDescriptorSchema>;

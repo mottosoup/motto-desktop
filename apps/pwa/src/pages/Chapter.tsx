@@ -4,10 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useReadContract, useSwitchChain, useWalletClient } from "wagmi";
 import { formatEther, hexToBytes, sha256, type Hex } from "viem";
 import {
+  DEFAULT_FREE_PASSWORD,
   computeChapterId,
   contentMime,
   contentAd,
   decryptContent,
+  decryptFreeContent,
   generateHpkeKeyPair,
   keywrapInfo,
   manifestHash,
@@ -62,9 +64,13 @@ export function ChapterPage() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [buying, setBuying] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [freePassword, setFreePassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(false);
   const readRef = useRef("");
   const readerRef = useRef<HTMLDivElement>(null);
 
@@ -120,10 +126,57 @@ export function ChapterPage() {
     });
   }
 
-  async function showFree(content: string, expectedHash: Hex) {
+  function passwordKey(): string {
+    if (!manifest || manifest.type !== "motto.chapter.free") return "";
+    return manifest.passwordScope === "comic" && manifest.comicId
+      ? `motto.password.comic.${manifest.comicId}`
+      : `motto.password.chapter.${chapterId}`;
+  }
+
+  async function showFree(content: string, expectedHash: Hex, password?: string) {
+    if (!manifest || manifest.type !== "motto.chapter.free" || !chapter) return;
     const bytes = await fetchBytes(content);
     if (sha256(bytes) !== expectedHash) throw new Error("content hash mismatch");
-    show(new Blob([bytes as BlobPart], { type: contentMime(bytes) }));
+    let plaintext = bytes;
+    if (manifest.encryption) {
+      if (!manifest.plaintextHash || !manifest.salt || !manifest.iterations) {
+        throw new Error("encrypted chapter metadata is incomplete");
+      }
+      const secret = password ?? (manifest.access === "default" ? DEFAULT_FREE_PASSWORD : "");
+      if (!secret) {
+        setPasswordRequired(true);
+        return;
+      }
+      try {
+        plaintext = decryptFreeContent({
+          ciphertext: bytes,
+          password: secret,
+          salt: manifest.salt,
+          iterations: manifest.iterations,
+          plaintextHash: manifest.plaintextHash as Hex,
+          chainId: sei.id,
+          contract: marketAddress!,
+          publisher: chapter.publisher,
+          chapterIndex: Number(chapter.chapterIndex),
+        });
+      } catch {
+        setPasswordError("Incorrect password");
+        setPasswordRequired(true);
+        return;
+      }
+      sessionStorage.setItem(passwordKey(), secret);
+    }
+    const blob = new Blob([plaintext as BlobPart], { type: contentMime(plaintext) });
+    show(blob);
+    setPasswordRequired(false);
+    setPasswordError("");
+    saveLibraryItem({
+      chapterId: chapterId!,
+      title: manifest.title,
+      publisher: chapter.publisher,
+      content,
+      savedAt: Date.now(),
+    });
   }
 
   async function readPaid() {
@@ -170,10 +223,53 @@ export function ChapterPage() {
         publisher: chapter.publisher,
         content: manifest.content,
         savedAt: Date.now(),
+        needsKey: false,
       });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not decrypt chapter");
       setStatus("");
+    }
+  }
+
+  async function recoverAccess() {
+    if (!chapterId || !address || !walletClient || !publicClient || !marketAddress || !hasMarket) {
+      setError("Connect the buying wallet first.");
+      return;
+    }
+    setRecovering(true);
+    setError("");
+    setStatus("Creating a recovery key…");
+    try {
+      if (chainId !== sei.id) await switchChainAsync({ chainId: sei.id });
+      const pair = await generateHpkeKeyPair();
+      await saveKey(chapterId, pair);
+      const publicKey = `0x${Array.from(pair.publicKey, (byte) => byte.toString(16).padStart(2, "0")).join("")}` as Hex;
+      const hash = await walletClient.writeContract({
+        address: marketAddress,
+        abi: mottoMarketAbi,
+        functionName: "requestRewrap",
+        args: [chapterId, publicKey],
+        chain: sei,
+      });
+      setStatus("Waiting for an authorized agent to rewrap the key…");
+      await publicClient.waitForTransactionReceipt({ hash });
+      const deadline = Date.now() + 120_000;
+      while (Date.now() < deadline) {
+        const result = await purchaseQuery.refetch();
+        if (result.data?.released && result.data.wrappedKey && !result.data.rewrapPending) {
+          readRef.current = "";
+          setStatus("Key restored.");
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      }
+      setStatus("");
+      setError("Key recovery is still pending. Try again after an agent fulfills it.");
+    } catch (cause) {
+      setStatus("");
+      setError(cause instanceof Error ? cause.message : "Could not recover access.");
+    } finally {
+      setRecovering(false);
     }
   }
 
@@ -212,21 +308,15 @@ export function ChapterPage() {
   }, [chapterId]);
 
   useEffect(() => {
-    if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl) {
-      showFree(manifest.content, manifest.contentHash as Hex)
-        .then(() => {
-          saveLibraryItem({
-            chapterId: chapterId!,
-            title: manifest.title,
-            publisher: chapter.publisher,
-            content: manifest.content,
-            savedAt: Date.now(),
-          });
-        })
-        .catch((cause: unknown) => {
-          setError(cause instanceof Error ? cause.message : "Could not load chapter");
-        });
+    if (manifest?.type !== "motto.chapter.free" || !chapter || contentUrl) return;
+    const cached = manifest.encryption && manifest.access === "password" ? sessionStorage.getItem(passwordKey()) : undefined;
+    if (manifest.encryption && manifest.access === "password" && !cached) {
+      setPasswordRequired(true);
+      return;
     }
+    void showFree(manifest.content, manifest.contentHash as Hex, cached ?? undefined).catch((cause: unknown) => {
+      setError(cause instanceof Error ? cause.message : "Could not load chapter");
+    });
   }, [manifest, chapter, contentUrl]);
 
   useEffect(() => {
@@ -310,7 +400,7 @@ export function ChapterPage() {
   if (chapterQuery.isLoading || manifestQuery.isLoading) {
     return <LoadingScreen label="Reading chapter…" />;
   }
-  if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl && !error) {
+  if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl && !error && !passwordRequired) {
     return <LoadingScreen label="Loading chapter content…" />;
   }
 
@@ -350,13 +440,15 @@ export function ChapterPage() {
               <p className="byline">Chapter {Number(chapter.chapterIndex)} · {paid ? "Paid chapter" : "Free chapter"}</p>
               <div className="title-meta">
                 {paid ? <span className="chip">{formatEther(chapter.price)} SEI</span> : <span className="chip mint">Free</span>}
-                {owned ? <span className="chip mint">{paid ? "Owned" : "Saved"}</span> : null}
+                {paid && released && !contentUrl ? <span className="chip apricot">Key needed</span> : owned ? <span className="chip mint">{paid ? "Owned" : "Saved"}</span> : null}
                 {pending ? <span className="chip apricot">Preparing</span> : null}
               </div>
               <p className="title-desc">
                 {paid
                   ? "Published directly by the publisher. A network agent releases the chapter key after purchase."
-                  : "Free to read. No wallet, purchase, or agent is required."}
+                  : manifest.access === "password"
+                    ? "Free to read with the chapter password. No wallet, purchase, or agent is required."
+                    : "Free to read. No wallet, purchase, or agent is required."}
               </p>
             </div>
           </div>
@@ -364,7 +456,21 @@ export function ChapterPage() {
           {error ? <div className="notice danger"><Icon name="warning" /><span>{error}</span></div> : null}
           {status ? <p className="status">{status}</p> : null}
 
-          {contentUrl ? (
+          {passwordRequired ? (
+            <form className="password-gate" onSubmit={(event) => {
+              event.preventDefault();
+              void showFree(manifest.content, manifest.contentHash as Hex, freePassword).catch((cause: unknown) => {
+                setPasswordError(cause instanceof Error ? cause.message : "Incorrect password");
+              });
+            }}>
+              <p className="eyebrow">Locked chapter</p>
+              <h2>Password protected</h2>
+              <p>Enter the chapter password for <strong>{manifest.title}</strong>.</p>
+              <label>Password<input type="password" value={freePassword} onChange={(event) => { setFreePassword(event.target.value); setPasswordError(""); }} autoComplete="current-password" autoFocus /></label>
+              <button className="btn primary" type="submit" disabled={!freePassword}>Unlock</button>
+              {passwordError ? <div className="notice danger"><Icon name="warning" /><span>{passwordError}</span></div> : null}
+            </form>
+          ) : contentUrl ? (
             <>
               <div className="reading-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
               <div className="reader-panel" ref={readerRef}>
@@ -393,6 +499,15 @@ export function ChapterPage() {
                   <div className="step"><span className="dot">3</span><div><strong>Ready to read</strong><span>Decrypts automatically</span></div></div>
                 </div>
                 <p className="fine">You can leave this screen. The chapter will appear in your library when ready.</p>
+              </div>
+            ) : released ? (
+              <div className="delivery-card">
+                <div className="section-title"><h2>Key not on this device</h2></div>
+                <p className="muted small">This wallet owns the chapter, but the reading key is stored on the device that bought it. Request a rewrap to this device.</p>
+                <button className="btn primary" disabled={recovering} onClick={() => void recoverAccess()}>
+                  {recovering ? "Waiting for key…" : "Recover access"}
+                </button>
+                {status ? <p className="status">{status}</p> : null}
               </div>
             ) : (
               <>

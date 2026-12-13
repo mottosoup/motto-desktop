@@ -7,8 +7,9 @@ import { WalletButton } from "../components/WalletButton.js";
 import { ActionOverlay } from "../components/ActionOverlay.js";
 import { fetchCatalog } from "../catalog.js";
 import { hasMarket, marketAddress, sei } from "../config.js";
-import { saveLibraryItem } from "../library.js";
+import { loadLibrary, saveLibraryItem } from "../library.js";
 import { loadFollows, unfollowPublisher, type PublisherProfile } from "../publishers.js";
+import { loadKey } from "../keystore.js";
 
 export function ProfilePage() {
   const { address } = useAccount();
@@ -29,9 +30,14 @@ export function ProfilePage() {
     setRestoring(true);
     setRestoreStatus("Checking your purchases on Sei…");
     let found = 0;
+    let needKey = 0;
     try {
-      for (const publisher of follows) {
-        const chapters = await fetchCatalog(publicClient, publisher.address);
+      const publishers = [...new Set([
+        ...follows.map((publisher) => publisher.address),
+        ...loadLibrary().map((item) => item.publisher),
+      ])] as `0x${string}`[];
+      for (const publisher of publishers) {
+        const chapters = await fetchCatalog(publicClient, publisher);
         for (const chapter of chapters) {
           const purchase = (await publicClient.readContract({
             address: marketAddress,
@@ -40,18 +46,23 @@ export function ProfilePage() {
             args: [chapter.id, address],
           })) as { released: boolean };
           if (purchase.released) {
+            const key = await loadKey(chapter.id);
+            if (!key) needKey += 1;
             saveLibraryItem({
               chapterId: chapter.id,
               title: chapter.title,
               publisher: chapter.publisher,
               content: chapter.manifest.content,
               savedAt: Date.now(),
+              needsKey: !key,
             });
             found += 1;
           }
         }
       }
-      setRestoreStatus(found > 0 ? `Restored ${found} chapter${found === 1 ? "" : "s"}.` : "No released purchases found for this wallet.");
+      setRestoreStatus(found > 0
+        ? `Restored ${found} purchase${found === 1 ? "" : "s"}${needKey > 0 ? `; ${needKey} need key recovery` : ""}.`
+        : "No released purchases found for these publishers.");
     } catch (cause) {
       setRestoreStatus(cause instanceof Error ? cause.message : "Could not restore purchases.");
     } finally {

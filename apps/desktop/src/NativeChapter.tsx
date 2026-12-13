@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { usePublicClient, useReadContract } from "wagmi";
 import { formatEther, hexToBytes, sha256, type Hex } from "viem";
 import {
+  DEFAULT_FREE_PASSWORD,
   computeChapterId,
   contentMime,
   contentAd,
   decryptContent,
+  decryptFreeContent,
   generateHpkeKeyPair,
   keywrapInfo,
   manifestHash,
@@ -53,6 +55,9 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [buying, setBuying] = useState(false);
+  const [freePassword, setFreePassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordRequired, setPasswordRequired] = useState(false);
   const readRef = useRef("");
 
   const chapterQuery = useReadContract({
@@ -98,16 +103,54 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
   });
   const manifest = manifestQuery.data;
 
-  async function showFree(content: string, expectedHash: Hex) {
+  function passwordKey(): string {
+    if (!manifest || manifest.type !== "motto.chapter.free") return "";
+    return manifest.passwordScope === "comic" && manifest.comicId
+      ? `motto.password.comic.${manifest.comicId}`
+      : `motto.password.chapter.${chapterId}`;
+  }
+
+  async function showFree(content: string, expectedHash: Hex, password?: string) {
+    if (!manifest || manifest.type !== "motto.chapter.free" || !chapter) return;
     const bytes = await fetchBytes(content);
-    const hash = sha256(bytes);
-    if (hash !== expectedHash) throw new Error("content hash mismatch");
-    const blob = new Blob([bytes as BlobPart], { type: contentMime(bytes) });
+    if (sha256(bytes) !== expectedHash) throw new Error("content hash mismatch");
+    let plaintext = bytes;
+    if (manifest.encryption) {
+      if (!manifest.plaintextHash || !manifest.salt || !manifest.iterations) {
+        throw new Error("encrypted chapter metadata is incomplete");
+      }
+      const secret = password ?? (manifest.access === "default" ? DEFAULT_FREE_PASSWORD : "");
+      if (!secret) {
+        setPasswordRequired(true);
+        return;
+      }
+      try {
+        plaintext = decryptFreeContent({
+          ciphertext: bytes,
+          password: secret,
+          salt: manifest.salt,
+          iterations: manifest.iterations,
+          plaintextHash: manifest.plaintextHash as Hex,
+          chainId: sei.id,
+          contract: marketAddress!,
+          publisher: chapter.publisher,
+          chapterIndex: Number(chapter.chapterIndex),
+        });
+      } catch {
+        setPasswordError("Incorrect password");
+        setPasswordRequired(true);
+        return;
+      }
+      sessionStorage.setItem(passwordKey(), secret);
+    }
+    const blob = new Blob([plaintext as BlobPart], { type: contentMime(plaintext) });
     setContentUrl(URL.createObjectURL(blob));
+    setPasswordRequired(false);
+    setPasswordError("");
     saveLibraryItem({
       chapterId: chapterId!,
-      title: manifest?.title ?? "Untitled",
-      publisher: chapter?.publisher ?? "",
+      title: manifest.title,
+      publisher: chapter.publisher,
       content,
       savedAt: Date.now(),
     });
@@ -165,11 +208,15 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
   }
 
   useEffect(() => {
-    if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl) {
-      showFree(manifest.content, manifest.contentHash as Hex).catch((cause: unknown) => {
-        setError(cause instanceof Error ? cause.message : "Could not load chapter");
-      });
+    if (manifest?.type !== "motto.chapter.free" || !chapter || contentUrl) return;
+    const cached = manifest.encryption && manifest.access === "password" ? sessionStorage.getItem(passwordKey()) : undefined;
+    if (manifest.encryption && manifest.access === "password" && !cached) {
+      setPasswordRequired(true);
+      return;
     }
+    showFree(manifest.content, manifest.contentHash as Hex, cached ?? undefined).catch((cause: unknown) => {
+      setError(cause instanceof Error ? cause.message : "Could not load chapter");
+    });
   }, [manifest, chapter, contentUrl]);
 
   useEffect(() => {
@@ -249,7 +296,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
       </section>
     );
   }
-  if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl && !error) {
+  if (manifest?.type === "motto.chapter.free" && chapter && !contentUrl && !error && !passwordRequired) {
     return (
       <section className="chapter">
         <button className="back" onClick={onBack}>← Back to reader</button>
@@ -272,7 +319,21 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
           </p>
           {error ? <p className="error">{error}</p> : null}
           {status ? <p className="status">{status}</p> : null}
-          {contentUrl ? (
+          {passwordRequired ? (
+            <form className="password-gate" onSubmit={(event) => {
+              event.preventDefault();
+              void showFree(manifest.content, manifest.contentHash as Hex, freePassword).catch((cause: unknown) => {
+                setPasswordError(cause instanceof Error ? cause.message : "Incorrect password");
+              });
+            }}>
+              <p className="eyebrow">Locked chapter</p>
+              <h1>Password protected</h1>
+              <p>Enter the chapter password for <strong>{manifest.title}</strong>.</p>
+              <label>Password<input type="password" value={freePassword} onChange={(event) => { setFreePassword(event.target.value); setPasswordError(""); }} autoComplete="current-password" autoFocus /></label>
+              <button type="submit" disabled={!freePassword}>Unlock</button>
+              {passwordError ? <p className="error">{passwordError}</p> : null}
+            </form>
+          ) : contentUrl ? (
             <div className="content">
               <img src={contentUrl} alt={manifest.title} />
             </div>

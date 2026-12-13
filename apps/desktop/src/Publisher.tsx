@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  DEFAULT_FREE_PASSWORD,
   computeChapterId,
+  prepareFreeContent,
   preparePaidContent,
+  type FreeAccess,
+  type PasswordScope,
   type PaidChapterContent,
 } from "@motto/protocol";
 import { formatEther, type Hex } from "viem";
@@ -64,6 +68,9 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const [chainChapterIndex, setChainChapterIndex] = useState(1);
   const [mode, setMode] = useState<"free" | "paid">("free");
   const [price, setPrice] = useState("1");
+  const [access, setAccess] = useState<FreeAccess>("default");
+  const [freePassword, setFreePassword] = useState("");
+  const [passwordScope, setPasswordScope] = useState<PasswordScope>("chapter");
   const [agentJson, setAgentJson] = useState("");
   const [prepared, setPrepared] = useState<PaidChapterContent | null>(null);
   const [preparedChapterId, setPreparedChapterId] = useState<Hex | null>(null);
@@ -131,6 +138,9 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     setChainChapterIndex(1);
     setMode("free");
     setPrice("1");
+    setAccess("default");
+    setFreePassword("");
+    setPasswordScope("chapter");
     setAgentJson("");
     setPrepared(null);
     setPreparedChapterId(null);
@@ -163,6 +173,10 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     setChainChapterIndex(story.index);
     setMode(story.free ? "free" : "paid");
     setPrice(story.free ? "1" : formatEther(story.price));
+    if (story.manifest.type === "motto.chapter.free" && story.manifest.encryption) {
+      setAccess(story.manifest.access ?? "default");
+      setPasswordScope(story.manifest.passwordScope ?? "chapter");
+    }
     setRevision({ id: story.id, title: story.title, index: displayIndex });
     setView({ kind: "compose", comicId: comic.id });
   }
@@ -223,6 +237,19 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     try {
       const displayIndex = Number(chapterIndex);
       if (!Number.isSafeInteger(displayIndex) || displayIndex < 1) return setError("Chapter number must be a positive whole number.");
+      let preparedFree;
+      if (mode === "free") {
+        if (access === "password" && freePassword.length < 4) return setError("Use a password with at least 4 characters.");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        preparedFree = prepareFreeContent({
+          plaintext: bytes,
+          password: access === "default" ? DEFAULT_FREE_PASSWORD : freePassword,
+          chainId: sei.id,
+          contract: marketAddress,
+          publisher: address,
+          chapterIndex: chainChapterIndex,
+        });
+      }
       await start({
         comicId: comic.id,
         revisionOf: revision?.id,
@@ -230,6 +257,9 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         title,
         chapterIndex: String(chainChapterIndex),
         displayIndex,
+        preparedFree,
+        access,
+        passwordScope: access === "password" ? passwordScope : undefined,
         mode,
         price,
         agentJson,
@@ -396,9 +426,25 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
                 <label>Price in SEI<input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" /></label>
                 <p className="publisher-mode-copy">Agents are required. Configure them below.</p>
               </>
-            ) : <p className="publisher-mode-copy">Anyone can read this chapter.</p>}
+            ) : (
+              <div className="publisher-access">
+                <label>Free access<select value={access} onChange={(event) => setAccess(event.target.value as FreeAccess)}>
+                  <option value="default">Motto free</option>
+                  <option value="password">Password</option>
+                </select></label>
+                {access === "password" ? (
+                  <>
+                    <label>Password<input type="password" value={freePassword} onChange={(event) => setFreePassword(event.target.value)} autoComplete="new-password" /></label>
+                    {comic.id !== "unfiled" ? (
+                      <label className="publisher-check"><input type="checkbox" checked={passwordScope === "comic"} onChange={(event) => setPasswordScope(event.target.checked ? "comic" : "chapter")} /> Use for the whole comic</label>
+                    ) : null}
+                    <p className="publisher-mode-copy">Readers enter this password. It is never stored on chain.</p>
+                  </>
+                ) : <p className="publisher-mode-copy">Free to read. Encrypted so raw Arweave scans cannot read it; Motto clients unlock it automatically.</p>}
+              </div>
+            )}
             <div className="publisher-submit">
-              <button className="publisher-publish" disabled={!arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson)} onClick={() => void publish(comic)}>Publish chapter</button>
+              <button className="publisher-publish" disabled={!arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson) || (mode === "free" && access === "password" && freePassword.length < 4)} onClick={() => void publish(comic)}>Publish chapter</button>
               <p>Keep Motto open while publishing. This can take a few minutes.</p>
             </div>
             {status ? <p className="publisher-status">{status}</p> : null}

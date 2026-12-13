@@ -47,7 +47,7 @@ export function LibraryPage() {
               <div>
                 <h3>{item.title}</h3>
                 <p>{item.publisher.slice(0, 6)}…{item.publisher.slice(-4)} · saved on this device</p>
-                <span className="chip mint">Owned</span>
+                <span className={`chip ${item.needsKey ? "apricot" : "mint"}`}>{item.needsKey ? "Key needed" : "Owned"}</span>
               </div>
             </Link>
           ))}
