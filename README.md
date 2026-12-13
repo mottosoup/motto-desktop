@@ -5,7 +5,7 @@ Open-source Motto desktop client and V1 protocol. Pre-alpha. No production relea
 Motto is a non-custodial comics marketplace built on Sei and Arweave:
 
 - Reader PWA: normal browser, WalletConnect, HTTPS, explicitly non-private.
-- Native desktop: reader and publisher, encrypted local wallet, Tor for Sei and Arweave, no native mobile.
+- Native desktop: reader and publisher, encrypted local wallet, bundled Tor sidecar for Sei and Arweave on Linux, no native mobile.
 - Publishers can go offline after publishing; publisher-authorized agents release chapter keys.
 - 95% publisher, 5% fulfilling agent. No treasury.
 - Free chapters need no agent or wallet. New free chapters are encrypted at rest with a client-embedded default key; publishers may choose a chapter or comic password. This is scanning resistance, not DRM.

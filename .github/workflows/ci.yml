@@ -50,6 +50,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --allow-build=esbuild,bufferutil,keccak,utf-8-validate
       - run: pnpm --filter @motto/agent binary
+      - run: bash scripts/setup-tor-sidecar.sh
       - run: sudo apt-get update
       - run: sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libxdo-dev libssl-dev
       - run: cargo fmt --all -- --check

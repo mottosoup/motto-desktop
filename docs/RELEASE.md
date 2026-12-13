@@ -30,6 +30,7 @@ Replace `release-key.pub` only with a signed transition release. Rotating the pi
 ## Build a release
 
 ```bash
+bash scripts/setup-tor-sidecar.sh
 pnpm --filter @motto/desktop tauri build --bundles deb
 RELEASE_SIGNING_KEY="$(cat ~/.motto/release-key.pem)" \
   bash scripts/release-manifest.sh 0.1.0 \

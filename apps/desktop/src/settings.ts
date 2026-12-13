@@ -6,7 +6,7 @@ export type DesktopSettings = {
 };
 
 export const defaultSettings: DesktopSettings = {
-  proxy: "socks5h://127.0.0.1:9050",
+  proxy: "socks5h://127.0.0.1:19050",
   rpcUrl: "https://evm-rpc-testnet.sei-apis.com",
   gateway: "https://arweave.net",
   contract: "0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999",
@@ -17,7 +17,10 @@ const KEY = "motto.desktop.settings";
 export function loadSettings(): DesktopSettings {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...defaultSettings, ...(JSON.parse(raw) as Partial<DesktopSettings>) } : defaultSettings;
+    if (!raw) return defaultSettings;
+    const settings = { ...defaultSettings, ...(JSON.parse(raw) as Partial<DesktopSettings>) };
+    if (settings.proxy === "socks5h://127.0.0.1:9050") settings.proxy = defaultSettings.proxy;
+    return settings;
   } catch {
     return defaultSettings;
   }

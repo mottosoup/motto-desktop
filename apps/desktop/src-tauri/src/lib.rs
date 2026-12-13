@@ -6,6 +6,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 mod tor_proxy;
+mod tor_sidecar;
 
 const RELEASE_KEY: &str = include_str!("../release-key.pub");
 
@@ -329,8 +330,9 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "linux")]
             {
-                let tor_proxy = std::env::var("MOTTO_TOR_PROXY")
-                    .unwrap_or_else(|_| "socks5h://127.0.0.1:9050".into());
+                let sidecar = tor_sidecar::TorSidecar::start(app.handle())?;
+                app.manage(sidecar);
+                let tor_proxy = format!("socks5h://127.0.0.1:{}", tor_sidecar::SOCKS_PORT);
                 let port = tauri::async_runtime::block_on(tor_proxy::start(&tor_proxy))?;
                 let proxy_url = format!("http://127.0.0.1:{port}");
                 let window = app
