@@ -24,9 +24,19 @@ export async function onRequest(context: any) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(id)) {
     return new Response("not found", { status: 404, headers: { "access-control-allow-origin": "*" } });
   }
-  const upstream = await fetch(`https://arweave.net/${id}`);
-  const output = new Headers(upstream.headers);
-  output.set("access-control-allow-origin", "*");
-  output.delete("content-security-policy");
-  return new Response(upstream.body, { status: upstream.status, headers: output });
+  for (const gateway of ["https://arweave.net", "https://ardrive.net"]) {
+    try {
+      const upstream = await fetch(`${gateway}/${id}`);
+      if (!upstream.ok) continue;
+      const bytes = await upstream.arrayBuffer();
+      if (bytes.byteLength === 0) continue;
+      const output = new Headers(upstream.headers);
+      output.set("access-control-allow-origin", "*");
+      output.delete("content-security-policy");
+      return new Response(bytes, { status: upstream.status, headers: output });
+    } catch {
+      continue;
+    }
+  }
+  return new Response("not found", { status: 404, headers: { "access-control-allow-origin": "*" } });
 }
