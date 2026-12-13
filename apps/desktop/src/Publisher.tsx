@@ -1,29 +1,56 @@
-import { useEffect, useRef, useState } from "react";
-import { usePublicClient } from "wagmi";
+import { useEffect, useState } from "react";
 import {
   computeChapterId,
-  mottoMarketAbi,
   preparePaidContent,
   type PaidChapterContent,
 } from "@motto/protocol";
-import type { Hex } from "viem";
+import { formatEther, type Hex } from "viem";
 import { AtlasIcon } from "./AtlasIcon.js";
+import { useNativeCatalog, type NativeCatalogChapter } from "./catalog.js";
+import { createComic, loadComics, type Comic } from "./comics.js";
+import { NativeLoading } from "./NativeLoading.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { Offers } from "./Offers.js";
 import { useNativeWallet } from "./native-wallet.js";
-import { usePublishJobs } from "./publish-jobs.js";
-import { PublisherJobs } from "./PublisherJobs.js";
+import { usePublishJobs, publishStageLabel, type PublishJob } from "./publish-jobs.js";
+
+type View =
+  | { kind: "comics" }
+  | { kind: "comic"; comicId: string }
+  | { kind: "compose"; comicId: string }
+  | { kind: "chapter"; comicId: string; key: string };
+
+type ChapterRow = {
+  key: string;
+  index: number;
+  title: string;
+  job?: PublishJob | undefined;
+  story?: NativeCatalogChapter | undefined;
+};
+
+const unfiled: Comic = {
+  id: "unfiled",
+  title: "Older chapters",
+  description: "Published before the comic library.",
+  accent: "mint",
+  createdAt: 0,
+};
 
 function fileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function Publisher() {
+export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) => void }) {
   const { address, walletClient, arweaveJwk } = useNativeWallet();
-  const { jobs, start } = usePublishJobs();
-  const publicClient = usePublicClient();
-  const [view, setView] = useState<"compose" | "chapters">("compose");
+  const { jobs, start, resume } = usePublishJobs();
+  const catalog = useNativeCatalog(address);
+  const stories = catalog.data ?? [];
+  const [comics, setComics] = useState<Comic[]>(loadComics);
+  const [view, setView] = useState<View>({ kind: "comics" });
+  const [newComic, setNewComic] = useState(false);
+  const [comicTitle, setComicTitle] = useState("");
+  const [comicDescription, setComicDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [chapterIndex, setChapterIndex] = useState("1");
@@ -34,58 +61,67 @@ export function Publisher() {
   const [preparedChapterId, setPreparedChapterId] = useState<Hex | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [stories, setStories] = useState<Array<{ id: Hex; index: number; free: boolean; price: bigint }>>([]);
-  const [storiesLoading, setStoriesLoading] = useState(false);
-  const initialJobView = useRef(false);
+  const [resumeFile, setResumeFile] = useState<File | undefined>();
   const completed = jobs.filter((job) => job.stage === "done").length;
 
   useEffect(() => {
-    if (!initialJobView.current && jobs.length > 0) {
-      initialJobView.current = true;
-      if (jobs.some((job) => !["done", "error"].includes(job.stage))) setView("chapters");
+    if (completed > 0) void catalog.refetch();
+  }, [completed, catalog.refetch]);
+
+  useEffect(() => {
+    const openActive = () => {
+      const job = jobs.find((entry) => !["done", "error"].includes(entry.stage)) ?? jobs[0];
+      setView(job ? { kind: "comic", comicId: job.comicId ?? "unfiled" } : { kind: "comics" });
+    };
+    if (sessionStorage.getItem("motto.publisher.view") === "chapters") {
+      sessionStorage.removeItem("motto.publisher.view");
+      openActive();
     }
+    window.addEventListener("motto:show-publisher", openActive);
+    return () => window.removeEventListener("motto:show-publisher", openActive);
   }, [jobs]);
 
-  useEffect(() => {
-    if (sessionStorage.getItem("motto.publisher.view") === "chapters") {
-      setView("chapters");
-      sessionStorage.removeItem("motto.publisher.view");
+  function rowsFor(comicId: string): ChapterRow[] {
+    const rows: ChapterRow[] = [];
+    const seen = new Set<string>();
+    const comicJobs = jobs.filter((job) => comicId === "unfiled" ? !job.comicId : job.comicId === comicId);
+    for (const job of comicJobs) {
+      const key = job.chapterId ?? job.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push({
+        key,
+        index: job.chapterIndex,
+        title: job.title,
+        job,
+        story: job.chapterId ? stories.find((story) => story.id === job.chapterId) : undefined,
+      });
     }
-    const showChapters = () => setView("chapters");
-    window.addEventListener("motto:show-publisher", showChapters);
-    return () => window.removeEventListener("motto:show-publisher", showChapters);
-  }, []);
+    if (comicId === "unfiled") {
+      for (const story of stories) {
+        if (seen.has(story.id)) continue;
+        if (jobs.some((job) => job.chapterId === story.id && job.comicId)) continue;
+        seen.add(story.id);
+        rows.push({ key: story.id, index: story.index, title: story.title, story });
+      }
+    }
+    return rows.sort((a, b) => a.index - b.index);
+  }
 
-  useEffect(() => {
-    if (!publicClient || !address || !hasMarket || !marketAddress) {
-      setStoriesLoading(false);
-      return;
-    }
-    const market = marketAddress;
-    let active = true;
-    setStoriesLoading(true);
-    void (async () => {
-      const ids = (await publicClient.readContract({
-        address: market,
-        abi: mottoMarketAbi,
-        functionName: "getPublisherChapters",
-        args: [address],
-      })) as readonly Hex[];
-      const rows = await Promise.all(
-        ids.map(async (id) => {
-          const chapter = (await publicClient.readContract({
-            address: market,
-            abi: mottoMarketAbi,
-            functionName: "getChapter",
-            args: [id],
-          })) as { chapterIndex: bigint; free: boolean; price: bigint; exists: boolean };
-          return chapter.exists ? { id, index: Number(chapter.chapterIndex), free: chapter.free, price: chapter.price } : undefined;
-        }),
-      );
-      if (active) setStories(rows.filter((row): row is NonNullable<typeof row> => Boolean(row)).sort((a, b) => a.index - b.index));
-    })().catch(() => undefined).finally(() => { if (active) setStoriesLoading(false); });
-    return () => { active = false; };
-  }, [address, publicClient, completed]);
+  function comicFor(id: string): Comic | undefined {
+    return id === "unfiled" ? unfiled : comics.find((comic) => comic.id === id);
+  }
+
+  function createNewComic() {
+    if (!comicTitle.trim()) return;
+    const next = createComic(comicTitle, comicDescription, comics);
+    setComics(next);
+    setComicTitle("");
+    setComicDescription("");
+    setNewComic(false);
+    const comic = next[0];
+    if (comic) setView({ kind: "comic", comicId: comic.id });
+  }
 
   async function preparePaid() {
     setError("");
@@ -117,12 +153,13 @@ export function Publisher() {
     }
   }
 
-  async function publish() {
+  async function publish(comic: Comic) {
     setError("");
     if (!hasMarket || !marketAddress) return setError("Market address is not configured.");
     if (!file || !arweaveJwk || !address || !walletClient) return setError("Unlock your wallet and choose a chapter file.");
     try {
       await start({
+        comicId: comic.id,
         file,
         title,
         chapterIndex,
@@ -138,31 +175,106 @@ export function Publisher() {
       setPreparedChapterId(null);
       setAgentJson("");
       setStatus("");
-      setView("chapters");
+      setView({ kind: "comic", comicId: comic.id });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
-  return (
-    <section className="publisher-view">
-      <div className="publisher-bar">
-        <div className="publisher-bar-copy">
-          {view === "compose" ? <span>Upload the pages, then choose how the chapter is sold.</span> : <h2>Chapters</h2>}
+  if (view.kind === "comics") {
+    const cards = comics.map((comic) => ({ comic, rows: rowsFor(comic.id) }));
+    const older = rowsFor("unfiled");
+    return (
+      <section className="publisher-view">
+        <div className="publisher-bar">
+          <h2>Comics</h2>
+          <button className="publisher-add" onClick={() => setNewComic(true)}><AtlasIcon name="plus" /> New comic</button>
         </div>
-        {view === "compose" ? (
-          <button className="publisher-link" onClick={() => setView("chapters")}>Chapters {jobs.length > 0 ? `(${jobs.length})` : ""} <span>→</span></button>
-        ) : (
-          <button className="publisher-add" onClick={() => { setError(""); setView("compose"); }}><AtlasIcon name="plus" /> Add chapter</button>
-        )}
-      </div>
 
-      {view === "chapters" ? (
-        <PublisherJobs stories={stories} storiesLoading={storiesLoading} />
-      ) : (
+        {newComic ? (
+          <div className="publisher-card publisher-new-comic">
+            <div className="publisher-card-head"><h3>New comic</h3><button className="publisher-link" onClick={() => setNewComic(false)}>Cancel</button></div>
+            <label>Title<input value={comicTitle} onChange={(event) => setComicTitle(event.target.value)} placeholder="Comic title" /></label>
+            <label>Description<textarea value={comicDescription} onChange={(event) => setComicDescription(event.target.value)} placeholder="Optional" rows={2} /></label>
+            <button className="publisher-add" disabled={!comicTitle.trim()} onClick={createNewComic}>Create comic</button>
+          </div>
+        ) : null}
+
+        {cards.length === 0 && older.length === 0 ? (
+          <div className="publisher-card publisher-empty-state">
+            <h3>No comics yet.</h3>
+            <p>Use New comic to start your library.</p>
+          </div>
+        ) : (
+          <div className="comic-grid">
+            {cards.map(({ comic, rows }) => (
+              <button className="comic-card" key={comic.id} onClick={() => setView({ kind: "comic", comicId: comic.id })}>
+                <span className={`comic-cover ${comic.accent}`}>{comic.title.slice(0, 1).toUpperCase()}</span>
+                <span className="comic-card-copy"><strong>{comic.title}</strong><small>{comic.description || "No description"}</small><em>{rows.length} chapter{rows.length === 1 ? "" : "s"}</em></span>
+              </button>
+            ))}
+            {older.length > 0 ? (
+              <button className="comic-card" onClick={() => setView({ kind: "comic", comicId: unfiled.id })}>
+                <span className="comic-cover mint">{older.length}</span>
+                <span className="comic-card-copy"><strong>Older chapters</strong><small>{older.length} published chapter{older.length === 1 ? "" : "s"}</small></span>
+              </button>
+            ) : null}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  const comic = comicFor(view.comicId);
+  if (!comic) {
+    return <div className="publisher-card publisher-empty-state"><p>Comic not found.</p><button className="publisher-link" onClick={() => setView({ kind: "comics" })}>Back to comics</button></div>;
+  }
+
+  if (view.kind === "comic") {
+    const rows = rowsFor(comic.id);
+    return (
+      <section className="publisher-view">
+        <div className="publisher-bar">
+          <button className="publisher-back" onClick={() => setView({ kind: "comics" })}>← Comics</button>
+          {comic.id !== "unfiled" ? <button className="publisher-add" onClick={() => { setError(""); setView({ kind: "compose", comicId: comic.id }); }}><AtlasIcon name="plus" /> Add chapter</button> : null}
+        </div>
+        <div className="comic-hero">
+          <span className={`comic-cover large ${comic.accent}`}>{comic.title.slice(0, 1).toUpperCase()}</span>
+          <div className="comic-hero-copy">
+            <p className="publisher-overline">{comic.id === "unfiled" ? "Library" : "Comic"}</p>
+            <h2>{comic.title}</h2>
+            <p>{comic.description}</p>
+            <span>{rows.length} chapter{rows.length === 1 ? "" : "s"}</span>
+          </div>
+        </div>
+        <div className="comic-chapters-head"><h3>Chapters</h3><span>{rows.length}</span></div>
+        {catalog.isLoading && rows.length === 0 ? <NativeLoading compact label="Reading chapters…" /> : null}
+        {rows.length === 0 && !catalog.isLoading ? <p className="publisher-empty">No chapters in this comic.</p> : null}
+        <div className="comic-chapter-list">
+          {rows.map((row) => {
+            const state = row.job ? publishStageLabel(row.job.stage) : row.story?.free ? "Free" : row.story ? `${formatEther(row.story.price)} SEI` : "";
+            return (
+              <button className="comic-chapter-row" key={row.key} onClick={() => setView({ kind: "chapter", comicId: comic.id, key: row.key })}>
+                <span className="comic-chapter-num">{row.index}</span>
+                <span className="comic-chapter-copy"><strong>{row.title}</strong><small>{row.job ? row.job.message : row.story?.free ? "Free chapter" : "Paid chapter"}</small></span>
+                <span className={`comic-chapter-state ${row.job?.stage ?? ""}`}>{state}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  if (view.kind === "compose") {
+    return (
+      <section className="publisher-view">
+        <div className="publisher-bar">
+          <button className="publisher-back" onClick={() => setView({ kind: "comic", comicId: comic.id })}>← {comic.title}</button>
+        </div>
         <div className="publisher-compose">
           <div className="publisher-card publisher-chapter">
-            <div className="publisher-card-head"><h3>Chapter</h3><span>{chapterIndex.padStart(2, "0")}</span></div>
+            <div className="publisher-card-head"><h3>New chapter</h3><span>{chapterIndex.padStart(2, "0")}</span></div>
             <label className={`publisher-file ${file ? "has-file" : ""}`}>
               <input type="file" onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
@@ -191,37 +303,81 @@ export function Publisher() {
               <button className={mode === "free" ? "active" : ""} onClick={() => setMode("free")}>Free</button>
               <button className={mode === "paid" ? "active" : ""} onClick={() => setMode("paid")}>Paid</button>
             </div>
-
             {mode === "paid" ? (
               <>
                 <label>Price in SEI<input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" /></label>
                 <p className="publisher-mode-copy">Agents are required. Configure them below.</p>
               </>
-            ) : (
-              <p className="publisher-mode-copy">Anyone can read this chapter.</p>
-            )}
-
+            ) : <p className="publisher-mode-copy">Anyone can read this chapter.</p>}
             <div className="publisher-submit">
-              <button className="publisher-publish" disabled={!arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson)} onClick={() => void publish()}>Publish chapter</button>
+              <button className="publisher-publish" disabled={!arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson)} onClick={() => void publish(comic)}>Publish chapter</button>
               <p>Keep Motto open while publishing. This can take a few minutes.</p>
             </div>
             {status ? <p className="publisher-status">{status}</p> : null}
             {error ? <p className="publisher-error">{error}</p> : null}
           </aside>
         </div>
-      )}
+        {mode === "paid" ? (
+          <details className="publisher-card publisher-agents-wide">
+            <summary>Agents <span>{agentJson ? "1 selected" : "Required"}</span></summary>
+            <div className="publisher-agents-content">
+              <Offers initialChapterId={preparedChapterId ?? ""} onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
+              <label>Agent descriptors<textarea value={agentJson} onChange={(event) => setAgentJson(event.target.value)} placeholder="Paste signed descriptors" rows={4} /></label>
+              <button className="publisher-secondary" disabled={!file || !address} onClick={() => void preparePaid()}>Prepare chapter ID</button>
+              {preparedChapterId ? <code className="publisher-chapter-id">{preparedChapterId}</code> : null}
+            </div>
+          </details>
+        ) : null}
+      </section>
+    );
+  }
 
-      {view === "compose" && mode === "paid" ? (
-        <details className="publisher-card publisher-agents-wide">
-          <summary>Agents <span>{agentJson ? "1 selected" : "Required"}</span></summary>
-          <div className="publisher-agents-content">
-            <Offers initialChapterId={preparedChapterId ?? ""} onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
-            <label>Agent descriptors<textarea value={agentJson} onChange={(event) => setAgentJson(event.target.value)} placeholder="Paste signed descriptors" rows={4} /></label>
-            <button className="publisher-secondary" disabled={!file || !address} onClick={() => void preparePaid()}>Prepare chapter ID</button>
-            {preparedChapterId ? <code className="publisher-chapter-id">{preparedChapterId}</code> : null}
-          </div>
-        </details>
-      ) : null}
+  const row = rowsFor(comic.id).find((entry) => entry.key === view.key);
+  if (!row) {
+    return <div className="publisher-card publisher-empty-state"><p>Chapter not found.</p><button className="publisher-link" onClick={() => setView({ kind: "comic", comicId: comic.id })}>Back to {comic.title}</button></div>;
+  }
+  const job = row.job;
+  const story = row.story;
+  const active = job ? !["done", "error", "paused"].includes(job.stage) : false;
+  const progress = job ? job.stage === "done" ? 100 : Math.max(4, (["queued", "preparing", "uploading-content", "signing", "uploading-manifest", "publishing", "confirming"].indexOf(job.stage) + 1) / 6 * 100) : 0;
+  return (
+    <section className="publisher-view">
+      <div className="publisher-bar">
+        <button className="publisher-back" onClick={() => setView({ kind: "comic", comicId: comic.id })}>← {comic.title}</button>
+      </div>
+      <div className="publisher-card publisher-chapter-detail">
+        <p className="publisher-overline">Chapter {row.index}</p>
+        <h2>{row.title}</h2>
+        {job ? (
+          <>
+            <div className="publisher-detail-state"><span className={`publisher-job-state ${job.stage}`}>{publishStageLabel(job.stage)}</span><span>{job.mode === "free" ? "Free" : `${job.price} SEI`}</span></div>
+            {active ? <><div className="publisher-progress"><i style={{ width: `${progress}%` }} /></div><p className="publisher-job-warning">Keep Motto open and stay online. This can take a few minutes.</p></> : null}
+            <p>{job.message}</p>
+            {job.error ? <p className="publisher-error">{job.error}</p> : null}
+            {job.chapterId ? <div className="publisher-job-meta"><span>Chapter</span><code>{job.chapterId}</code></div> : null}
+            {job.contentTx ? <div className="publisher-job-meta"><span>Content</span><code>{job.contentTx}</code></div> : null}
+            {job.manifestTx ? <div className="publisher-job-meta"><span>Manifest</span><code>{job.manifestTx}</code></div> : null}
+            {job.txHash ? <div className="publisher-job-meta"><span>Sei tx</span><code>{job.txHash}</code></div> : null}
+            {job.stage === "paused" || job.stage === "error" ? (
+              <>
+                <label className="publisher-job-file">Choose chapter file{job.stage === "paused" ? "" : " (if needed)"}<input type="file" onChange={(event) => setResumeFile(event.target.files?.[0])} /></label>
+                <button className="publisher-secondary" disabled={job.stage === "paused" && !resumeFile} onClick={async () => { await resume(job.id, resumeFile); setResumeFile(undefined); }}>Resume publishing</button>
+              </>
+            ) : null}
+            {job.chapterId ? <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${job.chapterId}`)}>Copy chapter link</button> : null}
+          </>
+        ) : null}
+        {story ? (
+          <>
+            <div className="publisher-detail-state"><span className="publisher-job-state done">Published</span><span>{story.free ? "Free" : `${formatEther(story.price)} SEI`}</span></div>
+            <div className="publisher-job-meta"><span>Chapter</span><code>{story.id}</code></div>
+            <div className="publisher-detail-actions">
+              <button className="publisher-publish" onClick={() => onOpenChapter(story.id)}>Open chapter</button>
+              <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${story.id}`)}>Copy link</button>
+            </div>
+          </>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -307,7 +307,7 @@ export function App() {
             )
           ) : null}
 
-          {tab === "publisher" ? <Publisher /> : null}
+          {tab === "publisher" ? <Publisher onOpenChapter={(chapterId) => { setOpenChapter(chapterId); setTab("reader"); }} /> : null}
 
           {tab === "wallet" ? <WalletPage /> : null}
 

@@ -39,6 +39,7 @@ export type PublishJob = {
   fileName: string;
   title: string;
   chapterIndex: number;
+  comicId?: string | undefined;
   mode: "free" | "paid";
   price: string;
   agentJson: string;
@@ -67,6 +68,7 @@ type StartInput = {
   file: File;
   title: string;
   chapterIndex: string;
+  comicId?: string | undefined;
   mode: "free" | "paid";
   price: string;
   agentJson: string;
@@ -139,6 +141,22 @@ function signerFor(address: `0x${string}`, walletClient: WalletClient, account: 
     signMessage: (args: Parameters<LocalAccount["signMessage"]>[0]) =>
       walletClient.signMessage({ account, message: args.message }),
   } as unknown as LocalAccount;
+}
+
+export function publishStageLabel(stage: PublishStage): string {
+  const labels: Record<PublishStage, string> = {
+    queued: "Queued",
+    preparing: "Preparing",
+    "uploading-content": "Uploading",
+    signing: "Signing",
+    "uploading-manifest": "Uploading",
+    publishing: "Publishing",
+    confirming: "Confirming",
+    done: "Published",
+    error: "Stopped",
+    paused: "Paused",
+  };
+  return labels[stage];
 }
 
 function isActive(stage: PublishStage): boolean {
@@ -408,6 +426,7 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
         mode: input.mode,
         price: input.price,
         agentJson: input.agentJson,
+        comicId: input.comicId,
         stage: "queued",
         message: "Waiting to start…",
         chapterId: input.preparedChapterId,
