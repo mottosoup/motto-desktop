@@ -17,11 +17,24 @@ export async function arweaveAddress(jwk: JWKInterface, gateway: string): Promis
   return createArweave(gateway).wallets.jwkToAddress(jwk);
 }
 
+async function priceFor(length: number): Promise<string> {
+  const settings = loadSettings();
+  return invoke<string>("arweave_price", {
+    proxy: settings.proxy,
+    gateway: settings.gateway,
+    bytes: length,
+  });
+}
+
+export async function quoteArweave(lengths: number[]): Promise<bigint[]> {
+  return Promise.all(lengths.map(async (length) => BigInt((await priceFor(length)).trim())));
+}
+
 async function transactionParams(length: number): Promise<{ last_tx: string; reward: string }> {
   const settings = loadSettings();
   const [last_tx, reward] = await Promise.all([
     invoke<string>("arweave_anchor", { proxy: settings.proxy, gateway: settings.gateway }),
-    invoke<string>("arweave_price", { proxy: settings.proxy, gateway: settings.gateway, bytes: length }),
+    priceFor(length),
   ]);
   return { last_tx: last_tx.trim(), reward: reward.trim() };
 }

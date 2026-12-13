@@ -1,23 +1,36 @@
 import { useEffect, useState } from "react";
+import { usePublicClient } from "wagmi";
 import {
+  AgentDescriptorSchema,
   DEFAULT_FREE_PASSWORD,
+  buildFreeManifest,
+  buildPaidManifest,
   computeChapterId,
+  manifestHash,
+  mottoMarketAbi,
   prepareFreeContent,
   preparePaidContent,
+  selectedAgents,
+  verifyAgentDescriptor,
+  type ChapterManifest,
   type FreeAccess,
   type PasswordScope,
   type PaidChapterContent,
+  type PreparedFreeContent,
 } from "@motto/protocol";
-import { formatEther, type Hex } from "viem";
+import { formatEther, parseEther, type Hex } from "viem";
 import { AtlasIcon } from "./AtlasIcon.js";
 import { coverImage, RemoteImage } from "./images.js";
 import { useNativeCatalog, type NativeCatalogChapter } from "./catalog.js";
 import { createComic, loadComics, loadUnfiledHidden, setChapterArchived, setUnfiledChapterArchived, type Comic } from "./comics.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
+import { arweaveIdToBytes32, quoteArweave } from "./publisher.js";
+import { fetchBalance } from "./arweave.js";
+import { formatAmount, isAffordable, totalArweave, totalSei } from "./publish-cost.js";
 import { Offers } from "./Offers.js";
 import { useNativeWallet } from "./native-wallet.js";
-import { usePublishJobs, publishStageLabel, type PublishJob } from "./publish-jobs.js";
+import { usePublishJobs, publishStageLabel, type PublishJob, type StartInput } from "./publish-jobs.js";
 
 type View =
   | { kind: "comics" }
@@ -39,6 +52,18 @@ type RevisionDraft = {
   index: number;
 };
 
+type PendingReview = {
+  input: StartInput;
+  contentBytes: number;
+  manifestBytes: number;
+  contentFee: bigint;
+  manifestFee: bigint;
+  arBalance: bigint;
+  gas: bigint;
+  gasPrice: bigint;
+  seiBalance: bigint;
+};
+
 const unfiled: Comic = {
   id: "unfiled",
   title: "Older chapters",
@@ -53,7 +78,8 @@ function fileSize(bytes: number): string {
 }
 
 export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) => void }) {
-  const { address, walletClient, arweaveJwk } = useNativeWallet();
+  const { address, account, walletClient, arweaveJwk, arweaveAddress } = useNativeWallet();
+  const publicClient = usePublicClient();
   const { jobs, start, resume } = usePublishJobs();
   const catalog = useNativeCatalog(address, true);
   const stories = catalog.data ?? [];
@@ -76,6 +102,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const [preparedChapterId, setPreparedChapterId] = useState<Hex | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [pendingReview, setPendingReview] = useState<PendingReview | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [resumeFile, setResumeFile] = useState<File | undefined>();
   const [revision, setRevision] = useState<RevisionDraft | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -231,17 +259,21 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     }
   }
 
-  async function publish(comic: Comic) {
+  async function reviewPublish(comic: Comic) {
     setError("");
     if (!hasMarket || !marketAddress) return setError("Market address is not configured.");
     if (!revision && (catalog.isLoading || catalog.error)) return setError("Load the publisher catalog before adding a chapter.");
-    if (!file || !arweaveJwk || !address || !walletClient) return setError("Unlock your wallet and choose a chapter file.");
+    if (!file || !arweaveJwk || !address || !account || !walletClient || !publicClient || !arweaveAddress) return setError("Unlock your wallet and choose a chapter file.");
+    setQuoting(true);
+    setStatus("Checking network cost…");
     try {
       const displayIndex = Number(chapterIndex);
-      if (!Number.isSafeInteger(displayIndex) || displayIndex < 1) return setError("Chapter number must be a positive whole number.");
-      let preparedFree;
+      if (!Number.isSafeInteger(displayIndex) || displayIndex < 1) throw new Error("Chapter number must be a positive whole number.");
+      const effectiveTitle = title || file.name;
+      let preparedFree: PreparedFreeContent | undefined;
+      let paid: PaidChapterContent | undefined = mode === "paid" ? prepared ?? undefined : undefined;
       if (mode === "free") {
-        if (access === "password" && freePassword.length < 4) return setError("Use a password with at least 4 characters.");
+        if (access === "password" && freePassword.length < 4) throw new Error("Use a password with at least 4 characters.");
         const bytes = new Uint8Array(await file.arrayBuffer());
         preparedFree = prepareFreeContent({
           plaintext: bytes,
@@ -251,28 +283,153 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           publisher: address,
           chapterIndex: chainChapterIndex,
         });
+      } else if (!paid) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        paid = preparePaidContent({
+          plaintext: bytes,
+          chainId: sei.id,
+          contract: marketAddress,
+          publisher: address,
+          chapterIndex: chainChapterIndex,
+        });
+        setPrepared(paid);
+        setPreparedChapterId(computeChapterId({
+          chainId: sei.id,
+          contract: marketAddress,
+          publisher: address,
+          contentHash: paid.contentHash,
+          chapterIndex: chainChapterIndex,
+        }));
       }
-      await start({
-        comicId: comic.id,
-        revisionOf: revision?.id,
-        file,
-        title,
-        chapterIndex: String(chainChapterIndex),
-        displayIndex,
-        preparedFree,
-        access,
-        passwordScope: access === "password" ? passwordScope : undefined,
-        mode,
-        price,
-        agentJson,
-        prepared: mode === "paid" ? prepared ?? undefined : undefined,
-        preparedChapterId: mode === "paid" ? preparedChapterId ?? undefined : undefined,
+
+      const placeholderContent = `ar://${"A".repeat(43)}`;
+      let manifest: ChapterManifest;
+      if (mode === "free") {
+        manifest = await buildFreeManifest({
+          publisher: address,
+          chapterIndex: chainChapterIndex,
+          title: effectiveTitle,
+          content: placeholderContent,
+          prepared: preparedFree!,
+          access,
+          passwordScope: access === "password" ? passwordScope : undefined,
+          comicId: access === "password" && passwordScope === "comic" ? comic.id : undefined,
+          chainId: sei.id,
+          contract: marketAddress,
+          account,
+        });
+      } else {
+        const descriptors = (JSON.parse(agentJson) as unknown[]).map((value) => AgentDescriptorSchema.parse(value));
+        for (const descriptor of descriptors) {
+          if (!(await verifyAgentDescriptor(descriptor))) throw new Error("Agent descriptor signature invalid");
+        }
+        const agents = selectedAgents(descriptors);
+        if (agents.length === 0 || agents.length > 5) throw new Error("Provide 1–5 agent descriptors.");
+        manifest = await buildPaidManifest({
+          publisher: address,
+          chapterIndex: chainChapterIndex,
+          title: effectiveTitle,
+          price: parseEther(price).toString(),
+          content: placeholderContent,
+          prepared: paid!,
+          agents,
+          chainId: sei.id,
+          contract: marketAddress,
+          account,
+        });
+      }
+
+      const contentBytes = mode === "free" ? preparedFree!.ciphertext.length : paid!.ciphertext.length;
+      const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest)).length;
+      const placeholderTx = arweaveIdToBytes32("A".repeat(43));
+      const common = [manifest.chapterId as Hex, BigInt(chainChapterIndex), placeholderTx, manifestHash(manifest)] as const;
+      const gasPromise = manifest.type === "motto.chapter.free"
+        ? publicClient.estimateContractGas({
+            address: marketAddress,
+            abi: mottoMarketAbi,
+            functionName: "publishFreeChapter",
+            args: [...common, manifest.contentHash as Hex],
+            account,
+          })
+        : publicClient.estimateContractGas({
+            address: marketAddress,
+            abi: mottoMarketAbi,
+            functionName: "publishPaidChapter",
+            args: [...common, manifest.contentHash as Hex, manifest.plaintextHash as Hex, parseEther(price), manifest.agents.map((agent) => agent.address as `0x${string}`)],
+            account,
+          });
+      const [fees, arBalanceRaw, seiBalance, gas, gasPrice] = await Promise.all([
+        quoteArweave([contentBytes, manifestBytes]),
+        fetchBalance(arweaveAddress),
+        publicClient.getBalance({ address }),
+        gasPromise,
+        publicClient.getGasPrice(),
+      ]);
+      const preparedChapterId = mode === "paid" && paid
+        ? computeChapterId({
+            chainId: sei.id,
+            contract: marketAddress,
+            publisher: address,
+            contentHash: paid.contentHash,
+            chapterIndex: chainChapterIndex,
+          })
+        : undefined;
+      setPendingReview({
+        input: {
+          file,
+          title: effectiveTitle,
+          chapterIndex: String(chainChapterIndex),
+          displayIndex,
+          comicId: comic.id,
+          revisionOf: revision?.id,
+          preparedFree,
+          access,
+          passwordScope: access === "password" ? passwordScope : undefined,
+          mode,
+          price,
+          agentJson,
+          prepared: mode === "paid" ? paid : undefined,
+          preparedChapterId,
+        },
+        contentBytes,
+        manifestBytes,
+        contentFee: fees[0] ?? 0n,
+        manifestFee: fees[1] ?? 0n,
+        arBalance: BigInt(arBalanceRaw.trim()),
+        gas,
+        gasPrice,
+        seiBalance,
       });
+      setStatus("");
+    } catch (cause) {
+      setStatus("");
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setQuoting(false);
+    }
+  }
+
+  async function confirmReview() {
+    const review = pendingReview;
+    if (!review || quoting) return;
+    setQuoting(true);
+    setError("");
+    try {
+      await start(review.input);
+      setPendingReview(null);
       clearCompose();
-      setView({ kind: "comic", comicId: comic.id });
+      setView({ kind: "comic", comicId: review.input.comicId ?? "unfiled" });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setQuoting(false);
     }
+  }
+
+  function cancelReview() {
+    if (quoting) return;
+    setPendingReview(null);
+    setStatus("");
   }
 
   if (view.kind === "comics") {
@@ -381,6 +538,13 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   }
 
   if (view.kind === "compose") {
+    const reviewArweave = pendingReview ? totalArweave(pendingReview.contentFee, pendingReview.manifestFee) : 0n;
+    const reviewSei = pendingReview ? totalSei(pendingReview.gas, pendingReview.gasPrice) : 0n;
+    const reviewArOk = pendingReview ? isAffordable(pendingReview.arBalance, reviewArweave) : false;
+    const reviewSeiOk = pendingReview ? isAffordable(pendingReview.seiBalance, reviewSei) : false;
+    const reviewArAfter = pendingReview ? pendingReview.arBalance - reviewArweave : 0n;
+    const reviewSeiAfter = pendingReview ? pendingReview.seiBalance - reviewSei : 0n;
+    const signedAmount = (value: bigint, decimals: number) => value < 0n ? `-${formatAmount(-value, decimals)}` : formatAmount(value, decimals);
     return (
       <section className="publisher-view">
         <div className="publisher-bar">
@@ -447,8 +611,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
               </div>
             )}
             <div className="publisher-submit">
-              <button className="publisher-publish" disabled={!arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson) || (mode === "free" && access === "password" && freePassword.length < 4)} onClick={() => void publish(comic)}>Publish chapter</button>
-              <p>Keep Motto open while publishing. This can take a few minutes.</p>
+              <button className="publisher-publish" disabled={quoting || !arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson) || (mode === "free" && access === "password" && freePassword.length < 4)} onClick={() => void reviewPublish(comic)}>{quoting ? "Checking cost…" : "Review publish cost"}</button>
+              <p>See the Arweave and Sei fees before anything is uploaded.</p>
             </div>
             {status ? <p className="publisher-status">{status}</p> : null}
             {error ? <p className="publisher-error">{error}</p> : null}
@@ -464,6 +628,31 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
               {preparedChapterId ? <code className="publisher-chapter-id">{preparedChapterId}</code> : null}
             </div>
           </details>
+        ) : null}
+        {pendingReview ? (
+          <div className="pub-overlay" role="dialog" aria-modal="true" aria-labelledby="publish-cost-title">
+            <div className="pub-overlay-card publish-review-card">
+              <p className="native-kicker">Before you publish</p>
+              <h2 id="publish-cost-title">Review network cost</h2>
+              <p>Two Arweave writes and one Sei transaction. Nothing is uploaded until you confirm.</p>
+              <div className="publish-cost-table">
+                <div><span>Arweave content <small>{fileSize(pendingReview.contentBytes)}</small></span><strong>{formatAmount(pendingReview.contentFee, 12)} AR</strong></div>
+                <div><span>Arweave manifest <small>{fileSize(pendingReview.manifestBytes)}</small></span><strong>{formatAmount(pendingReview.manifestFee, 12)} AR</strong></div>
+                <div className="total"><span>Arweave total</span><strong>{formatAmount(reviewArweave, 12)} AR</strong></div>
+                <div><span>Sei gas <small>{pendingReview.gas.toLocaleString()} gas</small></span><strong>{formatAmount(reviewSei, 18)} SEI</strong></div>
+              </div>
+              <div className="publish-cost-balance">
+                <span>Wallet</span><strong>{formatAmount(pendingReview.arBalance, 12)} AR · {formatAmount(pendingReview.seiBalance, 18)} SEI</strong>
+                <span>After</span><strong>{signedAmount(reviewArAfter, 12)} AR · {signedAmount(reviewSeiAfter, 18)} SEI</strong>
+              </div>
+              <p className="publish-cost-note">Estimated at {formatAmount(pendingReview.gasPrice, 9, 3)} gwei. Arweave fees include the per-transaction minimum; the quote is rechecked when each transaction is signed.</p>
+              {!reviewArOk || !reviewSeiOk ? <p className="pub-overlay-warning">Not enough {!reviewArOk ? "AR" : "SEI"} for this publish. Top up the wallet before continuing.</p> : null}
+              <div className="pub-overlay-actions">
+                <button className="publisher-secondary" disabled={quoting} onClick={cancelReview}>Cancel</button>
+                <button className="publisher-publish" disabled={quoting || !reviewArOk || !reviewSeiOk} onClick={() => void confirmReview()}>{quoting ? "Publishing…" : "Confirm & publish"}</button>
+              </div>
+            </div>
+          </div>
         ) : null}
       </section>
     );

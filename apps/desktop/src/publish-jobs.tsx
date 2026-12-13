@@ -74,7 +74,7 @@ type JobRecord = {
   preparedKey?: string | undefined;
 };
 
-type StartInput = {
+export type StartInput = {
   file: File;
   title: string;
   chapterIndex: string;
