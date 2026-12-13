@@ -12,6 +12,8 @@ import { NativeLoading } from "./NativeLoading.js";
 import { coverImage, RemoteImage } from "./images.js";
 import { PublishOverlay } from "./PublishOverlay.js";
 import { usePublishJobs } from "./publish-jobs.js";
+import { useUsdPrices } from "./prices.js";
+import { formatUsd, usdValue } from "@motto/protocol";
 
 type Tab = "reader" | "publisher" | "wallet" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
@@ -53,7 +55,12 @@ export function App() {
   const [updateError, setUpdateError] = useState("");
   const [downloaded, setDownloaded] = useState("");
   const { jobs, requestPublisherChapters } = usePublishJobs();
+  const prices = useUsdPrices();
   const activePublish = jobs.find((job) => job.stage !== "done");
+
+  function priceLabel(value: bigint): string {
+    return `${formatEther(value)} SEI${prices.data ? ` · ≈ ${formatUsd(usdValue(value, 18, prices.data.sei))}` : ""}`;
+  }
 
   async function refreshAgentStatus() {
     try {
@@ -260,7 +267,7 @@ export function App() {
                   <div>
                     <p className="native-kicker">Reader</p>
                     <h2>{featured?.title ?? recent?.title ?? "Read the chapter."}<br />{featured || recent ? "Continue where you left off." : "Own the access."}</h2>
-                    <p>{featured ? `${featured.free ? "Free" : `${formatEther(featured.price)} SEI`} · Chapter ${featured.index} · ${featured.publisher.slice(0, 6)}…${featured.publisher.slice(-4)}` : recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Publishers share links directly. Free chapters need no wallet."}</p>
+                    <p>{featured ? `${featured.free ? "Free" : priceLabel(featured.price)} · Chapter ${featured.index} · ${featured.publisher.slice(0, 6)}…${featured.publisher.slice(-4)}` : recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Publishers share links directly. Free chapters need no wallet."}</p>
                     {featured ? <button className="native-hero-cta" onClick={() => setOpenChapter(featured.id)}>Read latest chapter</button> : recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
                   <div className="native-hero-art">
@@ -293,7 +300,7 @@ export function App() {
                       <button className="native-book" key={chapter.id} onClick={() => setOpenChapter(chapter.id)}>
                         <RemoteImage className="native-cover" src={coverImage(chapter.id)} />
                         <strong>{chapter.title}</strong>
-                        <small>Chapter {chapter.index} · {chapter.free ? "Free" : `${formatEther(chapter.price)} SEI`}</small>
+                        <small>Chapter {chapter.index} · {chapter.free ? "Free" : priceLabel(chapter.price)}</small>
                       </button>
                     ))}
                   </div>

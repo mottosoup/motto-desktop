@@ -9,6 +9,7 @@ import {
   contentAd,
   decryptContent,
   decryptFreeContent,
+  formatUsd,
   generateHpkeKeyPair,
   keywrapInfo,
   manifestHash,
@@ -17,12 +18,14 @@ import {
   parseManifest,
   unpackWrappedKey,
   verifyManifest,
+  usdValue,
 } from "@motto/protocol";
 import { arweaveIdFromBytes32, fetchBytes, fetchJson } from "./arweave.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { loadKey, saveKey } from "./keystore.js";
 import { saveLibraryItem } from "./library.js";
 import { useNativeWallet } from "./native-wallet.js";
+import { useUsdPrices } from "./prices.js";
 import { addActivity } from "./activity.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { ActionOverlay } from "./ActionOverlay.js";
@@ -50,6 +53,7 @@ type Purchase = {
 
 export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: () => void }) {
   const { address, account, walletClient } = useNativeWallet();
+  const prices = useUsdPrices();
   const publicClient = usePublicClient({ chainId: sei.id });
   const [contentUrl, setContentUrl] = useState("");
   const [status, setStatus] = useState("");
@@ -315,7 +319,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
           <p className="eyebrow">{manifest.publisher}</p>
           <h1>{manifest.title}</h1>
           <p className="price">
-            {manifest.type === "motto.chapter.free" ? "Free" : `${formatEther(chapter!.price)} SEI`}
+            {manifest.type === "motto.chapter.free" ? "Free" : `${formatEther(chapter!.price)} SEI${prices.data ? ` · ≈ ${formatUsd(usdValue(chapter!.price, 18, prices.data.sei))}` : ""}`}
           </p>
           {error ? <p className="error">{error}</p> : null}
           {status ? <p className="status">{status}</p> : null}
@@ -341,7 +345,7 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
             <div className="buy-panel">
               <p>Buying gives your wallet an entitlement. An agent releases the chapter key after payment.</p>
               <button disabled={buying || purchase?.released} onClick={buy}>
-                {purchase?.released ? "Purchased" : buying ? "Purchasing…" : "Buy chapter"}
+                {purchase?.released ? "Purchased" : buying ? "Purchasing…" : `Buy chapter${prices.data ? ` · ≈ ${formatUsd(usdValue(chapter!.price, 18, prices.data.sei))}` : ""}`}
               </button>
               {buying || purchase?.released ? <small>Key release can take a few moments.</small> : null}
             </div>

@@ -17,6 +17,8 @@ import {
   type PasswordScope,
   type PaidChapterContent,
   type PreparedFreeContent,
+  formatUsd,
+  usdValue,
 } from "@motto/protocol";
 import { formatEther, parseEther, type Hex } from "viem";
 import { AtlasIcon } from "./AtlasIcon.js";
@@ -28,6 +30,7 @@ import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { arweaveIdToBytes32, quoteArweave } from "./publisher.js";
 import { fetchBalance } from "./arweave.js";
 import { formatAmount, isAffordable, totalArweave, totalSei } from "./publish-cost.js";
+import { useUsdPrices } from "./prices.js";
 import { Offers } from "./Offers.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { usePublishJobs, publishStageLabel, type PublishJob, type StartInput } from "./publish-jobs.js";
@@ -80,6 +83,7 @@ function fileSize(bytes: number): string {
 export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) => void }) {
   const { address, account, walletClient, arweaveJwk, arweaveAddress } = useNativeWallet();
   const publicClient = usePublicClient();
+  const prices = useUsdPrices();
   const { jobs, start, resume } = usePublishJobs();
   const catalog = useNativeCatalog(address, true);
   const stories = catalog.data ?? [];
@@ -109,6 +113,29 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const [showArchived, setShowArchived] = useState(false);
   const [unfiledHidden, setUnfiledHidden] = useState<string[]>(loadUnfiledHidden);
   const completed = jobs.filter((job) => job.stage === "done").length;
+
+  function priceInputUsd(): string | undefined {
+    if (!prices.data || !price) return undefined;
+    try {
+      return formatUsd(usdValue(parseEther(price), 18, prices.data.sei));
+    } catch {
+      return undefined;
+    }
+  }
+
+  function priceLabel(value: bigint): string {
+    const usd = prices.data ? usdValue(value, 18, prices.data.sei) : Number.NaN;
+    return `${formatEther(value)} SEI${Number.isFinite(usd) ? ` · ≈ ${formatUsd(usd)}` : ""}`;
+  }
+
+  function jobPriceLabel(value: string): string {
+    try {
+      const usd = prices.data ? usdValue(parseEther(value), 18, prices.data.sei) : Number.NaN;
+      return `${value} SEI${Number.isFinite(usd) ? ` · ≈ ${formatUsd(usd)}` : ""}`;
+    } catch {
+      return `${value} SEI`;
+    }
+  }
 
   useEffect(() => {
     if (completed > 0) void catalog.refetch();
@@ -519,7 +546,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         <div className="comic-chapter-list">
           {rows.map((row) => {
             const archived = hidden.has(row.key);
-            const state = row.job ? publishStageLabel(row.job.stage) : row.story?.free ? "Free" : row.story ? `${formatEther(row.story.price)} SEI` : "";
+            const state = row.job ? publishStageLabel(row.job.stage) : row.story?.free ? "Free" : row.story ? priceLabel(row.story.price) : "";
             return (
               <button className={`comic-chapter-row ${archived ? "archived" : ""}`} key={row.key} onClick={() => setView({ kind: "chapter", comicId: comic.id, key: row.key })}>
                 <span className="comic-chapter-num">{row.index}</span>
@@ -545,6 +572,13 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     const reviewArAfter = pendingReview ? pendingReview.arBalance - reviewArweave : 0n;
     const reviewSeiAfter = pendingReview ? pendingReview.seiBalance - reviewSei : 0n;
     const signedAmount = (value: bigint, decimals: number) => value < 0n ? `-${formatAmount(-value, decimals)}` : formatAmount(value, decimals);
+    const usdContent = pendingReview && prices.data ? usdValue(pendingReview.contentFee, 12, prices.data.ar) : undefined;
+    const usdManifest = pendingReview && prices.data ? usdValue(pendingReview.manifestFee, 12, prices.data.ar) : undefined;
+    const usdArweave = pendingReview && prices.data ? usdValue(reviewArweave, 12, prices.data.ar) : undefined;
+    const usdSei = pendingReview && prices.data ? usdValue(reviewSei, 18, prices.data.sei) : undefined;
+    const usdTotal = usdArweave !== undefined && usdSei !== undefined ? usdArweave + usdSei : undefined;
+    const usdWallet = pendingReview && prices.data ? usdValue(pendingReview.arBalance, 12, prices.data.ar) + usdValue(pendingReview.seiBalance, 18, prices.data.sei) : undefined;
+    const usdAfter = pendingReview && prices.data ? usdValue(reviewArAfter, 12, prices.data.ar) + usdValue(reviewSeiAfter, 18, prices.data.sei) : undefined;
     return (
       <section className="publisher-view">
         <div className="publisher-bar">
@@ -590,7 +624,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
             </div>
             {mode === "paid" ? (
               <>
-                <label>Price in SEI<input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" /></label>
+                <label>Price in SEI<input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />{priceInputUsd() ? <small className="publisher-usd">≈ {priceInputUsd()}</small> : null}</label>
                 <p className="publisher-mode-copy">Agents are required. Configure them below.</p>
               </>
             ) : (
@@ -636,16 +670,17 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
               <h2 id="publish-cost-title">Review network cost</h2>
               <p>Two Arweave writes and one Sei transaction. Nothing is uploaded until you confirm.</p>
               <div className="publish-cost-table">
-                <div><span>Arweave content <small>{fileSize(pendingReview.contentBytes)}</small></span><strong>{formatAmount(pendingReview.contentFee, 12)} AR</strong></div>
-                <div><span>Arweave manifest <small>{fileSize(pendingReview.manifestBytes)}</small></span><strong>{formatAmount(pendingReview.manifestFee, 12)} AR</strong></div>
-                <div className="total"><span>Arweave total</span><strong>{formatAmount(reviewArweave, 12)} AR</strong></div>
-                <div><span>Sei gas <small>{pendingReview.gas.toLocaleString()} gas</small></span><strong>{formatAmount(reviewSei, 18)} SEI</strong></div>
+                <div><span>Arweave content <small>{fileSize(pendingReview.contentBytes)}</small></span><strong>{formatAmount(pendingReview.contentFee, 12)} AR{usdContent !== undefined ? <em>≈ {formatUsd(usdContent)}</em> : null}</strong></div>
+                <div><span>Arweave manifest <small>{fileSize(pendingReview.manifestBytes)}</small></span><strong>{formatAmount(pendingReview.manifestFee, 12)} AR{usdManifest !== undefined ? <em>≈ {formatUsd(usdManifest)}</em> : null}</strong></div>
+                <div className="total"><span>Arweave total</span><strong>{formatAmount(reviewArweave, 12)} AR{usdArweave !== undefined ? <em>≈ {formatUsd(usdArweave)}</em> : null}</strong></div>
+                <div><span>Sei gas <small>{pendingReview.gas.toLocaleString()} gas</small></span><strong>{formatAmount(reviewSei, 18)} SEI{usdSei !== undefined ? <em>≈ {formatUsd(usdSei)}</em> : null}</strong></div>
+                {usdTotal !== undefined ? <div className="total"><span>Network total</span><strong>≈ {formatUsd(usdTotal)}</strong></div> : null}
               </div>
               <div className="publish-cost-balance">
-                <span>Wallet</span><strong>{formatAmount(pendingReview.arBalance, 12)} AR · {formatAmount(pendingReview.seiBalance, 18)} SEI</strong>
-                <span>After</span><strong>{signedAmount(reviewArAfter, 12)} AR · {signedAmount(reviewSeiAfter, 18)} SEI</strong>
+                <span>Wallet</span><strong>{formatAmount(pendingReview.arBalance, 12)} AR · {formatAmount(pendingReview.seiBalance, 18)} SEI{usdWallet !== undefined ? <em>≈ {formatUsd(usdWallet)}</em> : null}</strong>
+                <span>After</span><strong>{signedAmount(reviewArAfter, 12)} AR · {signedAmount(reviewSeiAfter, 18)} SEI{usdAfter !== undefined ? <em>≈ {formatUsd(usdAfter)}</em> : null}</strong>
               </div>
-              <p className="publish-cost-note">Estimated at {formatAmount(pendingReview.gasPrice, 9, 3)} gwei. Arweave fees include the per-transaction minimum; the quote is rechecked when each transaction is signed.</p>
+              <p className="publish-cost-note">Estimated at {formatAmount(pendingReview.gasPrice, 9, 3)} gwei. USD uses CoinGecko spot rates. Arweave fees include the per-transaction minimum; the quote is rechecked when each transaction is signed.</p>
               {!reviewArOk || !reviewSeiOk ? <p className="pub-overlay-warning">Not enough {!reviewArOk ? "AR" : "SEI"} for this publish. Top up the wallet before continuing.</p> : null}
               <div className="pub-overlay-actions">
                 <button className="publisher-secondary" disabled={quoting} onClick={cancelReview}>Cancel</button>
@@ -678,7 +713,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         {job?.revisionOf ? <div className="publisher-revision-meta"><span>Revision of</span><code>{job.revisionOf}</code></div> : null}
         {job ? (
           <>
-            <div className="publisher-detail-state"><span className={`publisher-job-state ${job.stage}`}>{publishStageLabel(job.stage)}</span><span>{job.mode === "free" ? "Free" : `${job.price} SEI`}</span>{archived ? <span className="publisher-archived-chip">Archived</span> : null}</div>
+            <div className="publisher-detail-state"><span className={`publisher-job-state ${job.stage}`}>{publishStageLabel(job.stage)}</span><span>{job.mode === "free" ? "Free" : jobPriceLabel(job.price)}</span>{archived ? <span className="publisher-archived-chip">Archived</span> : null}</div>
             {active ? <><div className="publisher-progress"><i style={{ width: `${progress}%` }} /></div><p className="publisher-job-warning">Keep Motto open and stay online. This can take a few minutes.</p></> : null}
             <p>{job.message}</p>
             {job.error ? <p className="publisher-error">{job.error}</p> : null}
@@ -697,7 +732,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
         ) : null}
         {story ? (
           <>
-            <div className="publisher-detail-state"><span className="publisher-job-state done">Published</span><span>{story.free ? "Free" : `${formatEther(story.price)} SEI`}</span>{archived ? <span className="publisher-archived-chip">Archived</span> : null}</div>
+            <div className="publisher-detail-state"><span className="publisher-job-state done">Published</span><span>{story.free ? "Free" : priceLabel(story.price)}</span>{archived ? <span className="publisher-archived-chip">Archived</span> : null}</div>
             <div className="publisher-job-meta"><span>Chapter</span><code>{story.id}</code></div>
             <div className="publisher-detail-actions">
               <button className="publisher-publish" onClick={() => onOpenChapter(story.id)}>Open chapter</button>

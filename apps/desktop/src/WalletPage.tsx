@@ -6,6 +6,8 @@ import { formatEther, formatUnits, isAddress, parseEther, parseUnits, type Addre
 import QRCode from "qrcode";
 import { AtlasIcon } from "./AtlasIcon.js";
 import { addActivity, loadActivity, type WalletActivity } from "./activity.js";
+import { formatUsd, usdValue } from "@motto/protocol";
+import { useUsdPrices } from "./prices.js";
 import type { JWKInterface } from "arweave";
 import { fetchBalance } from "./arweave.js";
 import { useNativeWallet } from "./native-wallet.js";
@@ -39,6 +41,7 @@ function isArweaveAddress(value: string): boolean {
 
 export function WalletPage() {
   const wallet = useNativeWallet();
+  const prices = useUsdPrices();
   const publicClient = usePublicClient({ chainId: sei.id });
   const [passphrase, setPassphrase] = useState("");
   const [confirmPassphrase, setConfirmPassphrase] = useState("");
@@ -76,6 +79,27 @@ export function WalletPage() {
   const arValue = arBalance.data ? formatUnits(BigInt(arBalance.data), 12) : "—";
   const currentBalance = asset === "SEI" ? seiValue : arValue;
   const currentAddress = asset === "SEI" ? wallet.address ?? "" : wallet.arweaveAddress ?? "";
+  const seiUsd = prices.data && seiBalance.data !== undefined ? usdValue(seiBalance.data, 18, prices.data.sei) : undefined;
+  const arUsd = prices.data && arBalance.data ? usdValue(BigInt(arBalance.data), 12, prices.data.ar) : undefined;
+  const currentUsd = asset === "SEI" ? seiUsd : arUsd;
+
+  function activityUsd(entry: WalletActivity): number | undefined {
+    if (!prices.data || !Number.isFinite(Number(entry.amount))) return undefined;
+    const value = usdValue(entry.amount, entry.asset === "SEI" ? 18 : 12, entry.asset === "SEI" ? prices.data.sei : prices.data.ar);
+    return Number.isFinite(value) ? value : undefined;
+  }
+
+  function networkFeeUsd(): string | undefined {
+    if (!prices.data) return undefined;
+    const value = usdValue(asset === "SEI" ? 400_000_000_000_000n : 200_000_000_000n, asset === "SEI" ? 18 : 12, asset === "SEI" ? prices.data.sei : prices.data.ar);
+    return `≈ ${formatUsd(value)}`;
+  }
+
+  function sendAmountUsd(): string | undefined {
+    if (!prices.data || !sendAmount) return undefined;
+    const value = usdValue(sendAmount, asset === "SEI" ? 18 : 12, asset === "SEI" ? prices.data.sei : prices.data.ar);
+    return Number.isFinite(value) ? `≈ ${formatUsd(value)}` : undefined;
+  }
 
   useEffect(() => {
     if (sheet === "backup") {
@@ -318,6 +342,7 @@ export function WalletPage() {
           {seiBalance.isLoading ? <NativeLoading compact label="Reading SEI balance…" /> : (
             <>
               <p className="nw-amount">{amount(seiValue)}<span>SEI</span></p>
+              {seiUsd !== undefined ? <p className="nw-usd">≈ {formatUsd(seiUsd)}</p> : null}
               <p>Readers pay for paid chapters. Publishing one costs a tiny fee.</p>
               <div className="nw-actions">
                 <button onClick={() => open("receive", "SEI")}>Receive</button>
@@ -330,6 +355,7 @@ export function WalletPage() {
           {arBalance.isLoading ? <NativeLoading compact label="Reading AR balance…" /> : (
             <>
               <p className="nw-amount">{amount(arValue)}<span>AR</span></p>
+              {arUsd !== undefined ? <p className="nw-usd">≈ {formatUsd(arUsd)}</p> : null}
               <p>Pays for your comic files when you publish.</p>
               <div className="nw-actions">
                 <button onClick={() => open("receive", "AR")}>Receive</button>
@@ -354,7 +380,7 @@ export function WalletPage() {
               <div className="nw-row" key={entry.id}>
                 <span className="nw-date">{new Date(entry.at).toLocaleDateString(undefined, { month: "short", day: "2-digit" }).toUpperCase()}</span>
                 <span className="nw-entry">{entry.title}</span>
-                <span className={`nw-value ${entry.direction === "in" ? "credit" : ""}`}>{entry.amount === "—" ? "" : `${entry.direction === "in" ? "+" : "−"}${amount(entry.amount)}`}<small>{entry.amount === "—" ? "" : entry.asset}</small></span>
+                <span className={`nw-value ${entry.direction === "in" ? "credit" : ""}`}>{entry.amount === "—" ? "" : `${entry.direction === "in" ? "+" : "−"}${amount(entry.amount)}`}<small>{entry.amount === "—" ? "" : entry.asset}</small>{activityUsd(entry) !== undefined ? <small className="nw-usd">≈ {formatUsd(activityUsd(entry)!)}</small> : null}</span>
               </div>
             ))}
           </div>
@@ -387,8 +413,8 @@ export function WalletPage() {
                 {!review ? (
                   <div className="nw-form">
                     <label>Recipient<input value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder={asset === "SEI" ? "0x…" : "Arweave address"} /></label>
-                    <label>Amount <strong>Available {amount(currentBalance, 6)} {asset}</strong><span className="nw-amount-row"><input value={sendAmount} onChange={(event) => setSendAmount(event.target.value)} inputMode="decimal" placeholder="0.00" /><button onClick={maxAmount}>MAX</button></span></label>
-                    <div className="nw-fee"><span>Network fee</span><strong>~{asset === "SEI" ? "0.0004 SEI" : "0.0002 AR"}</strong></div>
+                    <label>Amount <strong>Available {amount(currentBalance, 6)} {asset}{currentUsd !== undefined ? ` · ≈ ${formatUsd(currentUsd)}` : ""}</strong><span className="nw-amount-row"><input value={sendAmount} onChange={(event) => setSendAmount(event.target.value)} inputMode="decimal" placeholder="0.00" /><button onClick={maxAmount}>MAX</button></span></label>
+                    <div className="nw-fee"><span>Network fee</span><strong>~{asset === "SEI" ? "0.0004 SEI" : "0.0002 AR"}{networkFeeUsd() ? ` · ${networkFeeUsd()}` : ""}</strong></div>
                     <p className="nw-warning">Transfers cannot be reversed.</p>
                     {localError ? <p className="native-error">{localError}</p> : null}
                     <div className="nw-sheet-actions"><button onClick={close}>Cancel</button><button className="nw-primary" disabled={sending || Boolean(amountError())} onClick={() => { setLocalError(""); setReview(true); }}>Review</button></div>
@@ -397,8 +423,8 @@ export function WalletPage() {
                   <div className="nw-form">
                     <div className="nw-confirm">
                       <div><span>To</span><strong>{recipient}</strong></div>
-                      <div><span>Amount</span><strong>{sendAmount} {asset}</strong></div>
-                      <div><span>Fee</span><strong>~{asset === "SEI" ? "0.0004 SEI" : "0.0002 AR"}</strong></div>
+                      <div><span>Amount</span><strong>{sendAmount} {asset}{sendAmountUsd() ? ` · ${sendAmountUsd()}` : ""}</strong></div>
+                      <div><span>Fee</span><strong>~{asset === "SEI" ? "0.0004 SEI" : "0.0002 AR"}{networkFeeUsd() ? ` · ${networkFeeUsd()}` : ""}</strong></div>
                     </div>
                     {localError ? <p className="native-error">{localError}</p> : null}
                     <div className="nw-sheet-actions"><button onClick={() => setReview(false)}>Back</button><button className="nw-primary" disabled={sending} onClick={() => void send()}>{sending ? "Sending…" : "Send"}</button></div>

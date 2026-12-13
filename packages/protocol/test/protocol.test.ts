@@ -8,6 +8,7 @@ import {
   decryptFreeContent,
   prepareFreeContent,
   encryptContent,
+  formatUsd,
   generateHpkeKeyPair,
   grantInfo,
   isLowOrderX25519,
@@ -18,6 +19,7 @@ import {
   randomChapterKey,
   sealToPublicKey,
   signManifest,
+  usdValue,
   unpackWrappedKey,
   verifyManifest,
   type PaidManifestPayload,
@@ -350,5 +352,20 @@ describe("publisher manifests", () => {
     });
     expect(manifest.type).toBe("motto.chapter.free");
     expect(await verifyManifest(manifest)).toBe(true);
+  });
+});
+
+
+describe("USD display", () => {
+  it("converts AR and SEI amounts at the supplied spot rate", () => {
+    expect(usdValue(1_000_000_000_000_000_000n, 18, 0.03)).toBeCloseTo(0.03, 8);
+    expect(usdValue(5_556_000_000_000n, 12, 1.89)).toBeCloseTo(10.50084, 8);
+  });
+
+  it("formats cents and tiny gas costs", () => {
+    expect(formatUsd(10.50084)).toBe("$10.50");
+    expect(formatUsd(0.03)).toBe("$0.03");
+    expect(formatUsd(0.000003)).toBe("$0.000003");
+    expect(formatUsd(Number.NaN)).toBe("—");
   });
 });

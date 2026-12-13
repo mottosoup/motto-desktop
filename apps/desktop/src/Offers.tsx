@@ -7,6 +7,8 @@ import {
   randomBytes,
   selectAgentPortfolio,
   verifyAgentDescriptor,
+  formatUsd,
+  usdValue,
   type AgentDescriptor,
 } from "@motto/protocol";
 import { bytesToHex, parseEther, type Hex } from "viem";
@@ -14,6 +16,7 @@ import { arweaveIdFromBytes32, fetchJson } from "./arweave.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { ActionOverlay } from "./ActionOverlay.js";
+import { useUsdPrices } from "./prices.js";
 
 type Application = {
   agent: `0x${string}`;
@@ -23,10 +26,20 @@ type Application = {
 
 export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: AgentDescriptor[]) => void; initialChapterId?: string }) {
   const { address, account, walletClient } = useNativeWallet();
+  const prices = useUsdPrices();
   const publicClient = usePublicClient();
   const [chapterId, setChapterId] = useState(initialChapterId ?? "");
   const [price, setPrice] = useState("1");
   const [slots, setSlots] = useState("5");
+
+  function offerPriceUsd(): string | undefined {
+    if (!prices.data || !price) return undefined;
+    try {
+      return formatUsd(usdValue(parseEther(price), 18, prices.data.sei));
+    } catch {
+      return undefined;
+    }
+  }
   const [minutes, setMinutes] = useState("60");
   const [offerId, setOfferId] = useState<Hex | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -178,6 +191,7 @@ export function Offers({ onAgents, initialChapterId }: { onAgents: (agents: Agen
       <label>
         Price in SEI
         <input value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" />
+        {offerPriceUsd() ? <small className="publisher-usd">≈ {offerPriceUsd()}</small> : null}
       </label>
       <div className="actions">
         <label>

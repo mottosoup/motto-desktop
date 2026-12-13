@@ -40,7 +40,7 @@ export function DesktopNav() {
         <WalletButton />
       </div>
       <p className="desktop-note">
-        Ordinary HTTPS. Not a privacy client. Your IP is visible to Sei RPC, Arweave, and your wallet provider.
+        Ordinary HTTPS. Not a privacy client. Your IP is visible to Sei RPC, Arweave, CoinGecko, and your wallet provider.
       </p>
     </aside>
   );

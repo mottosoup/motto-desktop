@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatEther, type Address } from "viem";
+import { formatUsd, usdValue } from "@motto/protocol";
+import { useUsdPrices } from "../prices.js";
 import { Cover } from "../components/Cover.js";
 import { Icon } from "../components/Icon.js";
 import { LoadingScreen } from "../components/LoadingScreen.js";
@@ -18,6 +20,11 @@ export function PublisherPage() {
   const profile = address ? profileFor(address) : undefined;
   const [following, setFollowing] = useState(() => Boolean(address && loadFollows().some((entry) => entry.address === address.toLowerCase())));
   const catalog = usePublisherCatalog(address);
+  const prices = useUsdPrices();
+
+  function priceLabel(value: bigint): string {
+    return `${formatEther(value)} SEI${prices.data ? ` · ≈ ${formatUsd(usdValue(value, 18, prices.data.sei))}` : ""}`;
+  }
   const chapters = catalog.data ?? [];
 
   if (!address || !profile) return <p className="error">Invalid publisher link.</p>;
@@ -81,7 +88,7 @@ export function PublisherPage() {
           <Link className="book-card" key={chapter.id} to={`/chapter/${chapter.id}`}>
             <Cover title={chapter.title} seed={chapter.id} />
             <h3>{chapter.title}</h3>
-            <p>Chapter {chapter.index} · {chapter.free ? "Free" : `${formatEther(chapter.price)} SEI`}</p>
+            <p>Chapter {chapter.index} · {chapter.free ? "Free" : priceLabel(chapter.price)}</p>
           </Link>
         ))}
       </div>

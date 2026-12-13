@@ -12,12 +12,19 @@ import {
   type PublisherProfile,
 } from "../publishers.js";
 import { Welcome } from "./Welcome.js";
+import { useUsdPrices } from "../prices.js";
+import { formatUsd, usdValue } from "@motto/protocol";
 
 export function Home() {
   const navigate = useNavigate();
   const [follows, setFollows] = useState<PublisherProfile[]>(() => loadFollows());
   const [publisher, setPublisher] = useState<PublisherProfile | undefined>(() => currentPublisher());
   const [tab, setTab] = useState<"latest" | "catalog">("latest");
+  const prices = useUsdPrices();
+
+  function priceLabel(value: bigint): string {
+    return `${formatEther(value)} SEI${prices.data ? ` · ≈ ${formatUsd(usdValue(value, 18, prices.data.sei))}` : ""}`;
+  }
 
   useEffect(() => {
     const next = loadFollows();
@@ -77,7 +84,7 @@ export function Home() {
           <div className="home-hero-copy">
             <p className="eyebrow">Latest from {publisher.name}</p>
             <h2>{latest.title}</h2>
-            <p className="byline">Chapter {latest.index} · {latest.free ? "Free" : `${formatEther(latest.price)} SEI`} · Published directly by the publisher</p>
+            <p className="byline">Chapter {latest.index} · {latest.free ? "Free" : priceLabel(latest.price)} · Published directly by the publisher</p>
             <p className="home-hero-desc">
               {latest.free
                 ? "A free chapter from this publisher. No wallet, purchase, or agent is required."
@@ -85,7 +92,7 @@ export function Home() {
             </p>
             <div className="title-meta">
               {latest.free ? <span className="chip mint">Free</span> : <span className="chip">Paid chapter</span>}
-              <span className="chip">{latest.free ? "No wallet" : `${formatEther(latest.price)} SEI`}</span>
+              <span className={`chip${latest.free ? "" : " price-chip"}`}>{latest.free ? "No wallet" : priceLabel(latest.price)}</span>
               <span className="chip">Sei testnet</span>
             </div>
             <div className="home-hero-actions">
@@ -114,7 +121,7 @@ export function Home() {
               <Link className="book-card" key={chapter.id} to={`/chapter/${chapter.id}`}>
                 <Cover title={chapter.title} seed={chapter.id} />
                 <h3>{chapter.title}</h3>
-                <p>Chapter {chapter.index} · {chapter.free ? "Free" : `${formatEther(chapter.price)} SEI`}</p>
+                <p>Chapter {chapter.index} · {chapter.free ? "Free" : priceLabel(chapter.price)}</p>
               </Link>
             ))}
           </div>
@@ -127,7 +134,7 @@ export function Home() {
             <Link className="book-card" key={chapter.id} to={`/chapter/${chapter.id}`}>
               <Cover title={chapter.title} seed={chapter.id} />
               <h3>{chapter.title}</h3>
-              <p>Chapter {chapter.index} · {chapter.free ? "Free" : `${formatEther(chapter.price)} SEI`}</p>
+              <p>Chapter {chapter.index} · {chapter.free ? "Free" : priceLabel(chapter.price)}</p>
             </Link>
           ))}
         </div>

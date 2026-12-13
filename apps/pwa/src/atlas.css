@@ -284,3 +284,5 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--display);letter-spacing:-.045em;l
 .dark .agent-card{background:#24312B;border-color:#8BA795;box-shadow:3px 3px 0 #0E0C12;color:#E9F1EB}.dark .agent-card h2{color:#F5F9F6}.dark .agent-card p{color:#B8CDC0}
 .dark .agent-stat{color:#B8CDC0;border-color:#3B5147}.dark .agent-stat strong{color:#F5F9F6}
 .dark .agent-toggle{background:var(--dark-surface);border-color:var(--dark-line)}.dark .agent-toggle strong{color:var(--dark-text)}.dark .agent-toggle small{color:var(--dark-muted)}.dark .switch{background:#51465D}
+
+.price-chip{white-space:normal;text-align:left}

@@ -15,6 +15,12 @@ struct ChainStatus {
     block_number: String,
 }
 
+#[derive(Serialize)]
+struct UsdPrices {
+    ar: f64,
+    sei: f64,
+}
+
 #[derive(Default)]
 struct AgentProcess(Mutex<Option<Child>>);
 
@@ -116,6 +122,27 @@ fn save_wallet_backup(contents: String, filename: String) -> Result<String, Stri
     let path = directory.join(filename);
     std::fs::write(&path, contents).map_err(|error| error.to_string())?;
     Ok(path.display().to_string())
+}
+
+#[tauri::command]
+async fn usd_prices(proxy: String) -> Result<UsdPrices, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let text = tor
+        .get_text("https://api.coingecko.com/api/v3/simple/price?ids=arweave,sei-network&vs_currencies=usd")
+        .await
+        .map_err(|error| error.to_string())?;
+    let value: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    let ar = value
+        .get("arweave")
+        .and_then(|entry| entry.get("usd"))
+        .and_then(Value::as_f64)
+        .ok_or_else(|| "AR price missing".to_string())?;
+    let sei = value
+        .get("sei-network")
+        .and_then(|entry| entry.get("usd"))
+        .and_then(Value::as_f64)
+        .ok_or_else(|| "SEI price missing".to_string())?;
+    Ok(UsdPrices { ar, sei })
 }
 
 #[tauri::command]
@@ -346,6 +373,7 @@ pub fn run() {
             arweave_price,
             save_wallet_backup,
             arweave_balance,
+            usd_prices,
             arweave_get_base64,
             remote_image,
             arweave_post,

@@ -12,3 +12,4 @@ export * from "./reputation.js";
 export * from "./agent.js";
 export * from "./publish.js";
 export * from "./content.js";
+export * from "./usd.js";

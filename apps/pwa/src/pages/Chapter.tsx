@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient, useReadContract, useSwitchChain, useWalletClient } from "wagmi";
 import { formatEther, hexToBytes, sha256, type Hex } from "viem";
+import { useUsdPrices } from "../prices.js";
 import {
   DEFAULT_FREE_PASSWORD,
   computeChapterId,
@@ -10,7 +11,9 @@ import {
   contentAd,
   decryptContent,
   decryptFreeContent,
+  formatUsd,
   generateHpkeKeyPair,
+  usdValue,
   keywrapInfo,
   manifestHash,
   mottoMarketAbi,
@@ -53,6 +56,12 @@ type Purchase = {
 };
 
 export function ChapterPage() {
+  const prices = useUsdPrices();
+
+  function priceLabel(value: bigint): string {
+    return `${formatEther(value)} SEI${prices.data ? ` · ≈ ${formatUsd(usdValue(value, 18, prices.data.sei))}` : ""}`;
+  }
+
   const { chapterId: rawId } = useParams();
   const chapterId = rawId as Hex | undefined;
   const { address, chainId } = useAccount();
@@ -439,7 +448,7 @@ export function ChapterPage() {
               <h1>{manifest.title}</h1>
               <p className="byline">Chapter {Number(chapter.chapterIndex)} · {paid ? "Paid chapter" : "Free chapter"}</p>
               <div className="title-meta">
-                {paid ? <span className="chip">{formatEther(chapter.price)} SEI</span> : <span className="chip mint">Free</span>}
+                {paid ? <span className="chip price-chip">{priceLabel(chapter.price)}</span> : <span className="chip mint">Free</span>}
                 {paid && released && !contentUrl ? <span className="chip apricot">Key needed</span> : owned ? <span className="chip mint">{paid ? "Owned" : "Saved"}</span> : null}
                 {pending ? <span className="chip apricot">Preparing</span> : null}
               </div>
@@ -512,7 +521,7 @@ export function ChapterPage() {
             ) : (
               <>
                 <button className="btn primary" onClick={() => setShowCheckout(true)}>
-                  Buy chapter — {formatEther(chapter.price)} SEI
+                  Buy chapter — {priceLabel(chapter.price)}
                 </button>
                 <div className="notice neutral">
                   <Icon name="shield" />
@@ -555,9 +564,9 @@ export function ChapterPage() {
                 <Cover title={manifest.title} seed={chapterId} />
                 <div><h3>{manifest.title}</h3><p>{publisher?.name} · Chapter {Number(chapter.chapterIndex)}</p></div>
               </div>
-              <div className="checkout-line"><span>Chapter</span><strong>{formatEther(chapter.price)} SEI</strong></div>
+              <div className="checkout-line"><span>Chapter</span><strong>{priceLabel(chapter.price)}</strong></div>
               <div className="checkout-line"><span>Network gas</span><strong>Paid to Sei</strong></div>
-              <div className="checkout-line total"><span>Total</span><strong>{formatEther(chapter.price)} SEI</strong></div>
+              <div className="checkout-line total"><span>Total</span><strong>{priceLabel(chapter.price)}</strong></div>
             </div>
             {address ? (
               <div className="wallet-line">
@@ -573,7 +582,7 @@ export function ChapterPage() {
               <span>Motto never holds your funds or keys. The publisher does not need to be online.</span>
             </div>
             <button className="btn primary" disabled={buying || !address} onClick={() => void buy()}>
-              {buying ? "Waiting for wallet…" : `Pay ${formatEther(chapter.price)} SEI`}
+              {buying ? "Waiting for wallet…" : `Pay ${priceLabel(chapter.price)}`}
             </button>
             <button className="text-btn sheet-cancel" onClick={() => setShowCheckout(false)}>Cancel</button>
           </div>
