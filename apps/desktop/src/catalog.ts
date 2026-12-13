@@ -61,52 +61,72 @@ async function fetchCatalog(publicClient: NonNullable<ReturnType<typeof usePubli
     }),
   );
 
-  const byIndex = new Map<number, { id: Hex; chapter: OnChainChapter }>();
+  const byIndex = new Map<number, Array<{ id: Hex; chapter: OnChainChapter }>>();
   for (const entry of onChain) {
     if (!entry) continue;
     const index = Number(entry.chapter.chapterIndex);
-    const current = byIndex.get(index);
-    const published = Number(entry.chapter.publishedAt);
-    const currentPublished = current ? Number(current.chapter.publishedAt) : -1;
-    if (!current || published > currentPublished || (published === currentPublished && entry.id > current.id)) {
-      byIndex.set(index, entry);
-    }
+    const list = byIndex.get(index) ?? [];
+    list.push(entry);
+    byIndex.set(index, list);
+  }
+  for (const list of byIndex.values()) {
+    list.sort((a, b) => {
+      const published = Number(b.chapter.publishedAt) - Number(a.chapter.publishedAt);
+      return published !== 0 ? published : b.id.localeCompare(a.id);
+    });
   }
 
-  const candidates = allChapters
-    ? [...new Map(onChain.filter((entry): entry is { id: Hex; chapter: OnChainChapter } => Boolean(entry)).map((entry) => [entry.id, entry])).values()]
-    : [...byIndex.values()];
+  const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> =>
+    Promise.race([
+      promise,
+      new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), ms)),
+    ]);
 
-  const rows = await Promise.all(
-    candidates.map(async ({ id, chapter }) => {
-      try {
-        const raw = await fetchJson(arweaveIdFromBytes32(chapter.manifestTxId));
-        const manifest = parseManifest(raw);
-        if (manifest.chapterId !== id || manifestHash(manifest) !== chapter.manifestHash) return undefined;
-        if (!(await verifyManifest(manifest))) return undefined;
-        const expected = computeChapterId({
-          chainId: sei.id,
-          contract: market,
-          publisher: chapter.publisher,
-          contentHash: chapter.contentHash,
-          chapterIndex: Number(chapter.chapterIndex),
-        });
-        if (expected !== id) return undefined;
-        return {
-          id,
-          index: Number(chapter.chapterIndex),
-          publisher: chapter.publisher,
-          price: chapter.price,
-          free: chapter.free,
-          publishedAt: Number(chapter.publishedAt),
-          title: manifest.title,
-          manifest,
-        } satisfies NativeCatalogChapter;
-      } catch {
-        return undefined;
-      }
-    }),
-  );
+  const loadRow = async ({ id, chapter }: { id: Hex; chapter: OnChainChapter }): Promise<NativeCatalogChapter | undefined> => {
+    try {
+      const raw = await withTimeout(fetchJson(arweaveIdFromBytes32(chapter.manifestTxId)), 5000);
+      if (!raw) return undefined;
+      const manifest = parseManifest(raw);
+      if (manifest.chapterId !== id || manifestHash(manifest) !== chapter.manifestHash) return undefined;
+      if (!(await verifyManifest(manifest))) return undefined;
+      const expected = computeChapterId({
+        chainId: sei.id,
+        contract: market,
+        publisher: chapter.publisher,
+        contentHash: chapter.contentHash,
+        chapterIndex: Number(chapter.chapterIndex),
+      });
+      if (expected !== id) return undefined;
+      return {
+        id,
+        index: Number(chapter.chapterIndex),
+        publisher: chapter.publisher,
+        price: chapter.price,
+        free: chapter.free,
+        publishedAt: Number(chapter.publishedAt),
+        title: manifest.title,
+        manifest,
+      } satisfies NativeCatalogChapter;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const rows = allChapters
+    ? await Promise.all(
+        [...new Map(onChain.filter((entry): entry is { id: Hex; chapter: OnChainChapter } => Boolean(entry)).map((entry) => [entry.id, entry])).values()]
+          .map(loadRow),
+      )
+    : await Promise.all(
+        [...byIndex.values()].map(async (candidates) => {
+          for (const candidate of candidates) {
+            const row = await loadRow(candidate);
+            if (row) return row;
+          }
+          return undefined;
+        }),
+      );
+
   return rows
     .filter((row): row is NativeCatalogChapter => row !== undefined)
     .sort((a, b) => a.index - b.index || a.publishedAt - b.publishedAt);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePublicClient } from "wagmi";
 import {
   AgentDescriptorSchema,
@@ -84,7 +84,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const { address, account, walletClient, arweaveJwk, arweaveAddress } = useNativeWallet();
   const publicClient = usePublicClient();
   const prices = useUsdPrices();
-  const { jobs, start, resume } = usePublishJobs();
+  const { jobs, start, resume, remove, lockedQueue } = usePublishJobs();
   const catalog = useNativeCatalog(address, true);
   const stories = catalog.data ?? [];
   const [comics, setComics] = useState<Comic[]>(loadComics);
@@ -108,6 +108,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   const [error, setError] = useState("");
   const [pendingReview, setPendingReview] = useState<PendingReview | null>(null);
   const [quoting, setQuoting] = useState(false);
+  const publishInFlight = useRef(false);
   const [resumeFile, setResumeFile] = useState<File | undefined>();
   const [revision, setRevision] = useState<RevisionDraft | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -438,7 +439,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
 
   async function confirmReview() {
     const review = pendingReview;
-    if (!review || quoting) return;
+    if (!review || quoting || publishInFlight.current) return;
+    publishInFlight.current = true;
     setQuoting(true);
     setError("");
     try {
@@ -449,6 +451,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
+      publishInFlight.current = false;
       setQuoting(false);
     }
   }
@@ -648,6 +651,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
               <button className="publisher-publish" disabled={quoting || !arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson) || (mode === "free" && access === "password" && freePassword.length < 4)} onClick={() => void reviewPublish(comic)}>{quoting ? "Checking cost…" : "Review publish cost"}</button>
               <p>See the Arweave and Sei fees before anything is uploaded.</p>
             </div>
+            {lockedQueue ? <p className="publisher-error">Wallet locked. A queued publish is paused; unlock in Wallet to continue.</p> : null}
             {status ? <p className="publisher-status">{status}</p> : null}
             {error ? <p className="publisher-error">{error}</p> : null}
           </aside>
@@ -725,6 +729,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
               <>
                 <label className="publisher-job-file">Choose chapter file{job.stage === "paused" ? "" : " (if needed)"}<input type="file" onChange={(event) => setResumeFile(event.target.files?.[0])} /></label>
                 <button className="publisher-secondary" disabled={job.stage === "paused" && !resumeFile} onClick={async () => { await resume(job.id, resumeFile); setResumeFile(undefined); }}>Resume publishing</button>
+                <button className="publisher-secondary" onClick={async () => { try { await remove(job.id); setView({ kind: "comic", comicId: job.comicId ?? "unfiled" }); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete job."); } }}>Delete stopped job</button>
               </>
             ) : null}
             {job.chapterId ? <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${job.chapterId}`)}>Copy chapter link</button> : null}

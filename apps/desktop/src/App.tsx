@@ -54,9 +54,9 @@ export function App() {
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
   const [downloaded, setDownloaded] = useState("");
-  const { jobs, requestPublisherChapters } = usePublishJobs();
+  const { jobs, requestPublisherChapters, lockedQueue } = usePublishJobs();
   const prices = useUsdPrices();
-  const activePublish = jobs.find((job) => job.stage !== "done");
+  const activePublish = jobs.find((job) => !["done", "error", "paused"].includes(job.stage));
 
   function priceLabel(value: bigint): string {
     return `${formatEther(value)} SEI${prices.data ? ` · ≈ ${formatUsd(usdValue(value, 18, prices.data.sei))}` : ""}`;
@@ -241,7 +241,7 @@ export function App() {
         {activePublish ? (
           <button className="native-publish-pill" onClick={() => { requestPublisherChapters(); setTab("publisher"); }}>
             <span className="dot" />
-            {activePublish.stage === "error" ? "Publishing stopped" : activePublish.stage === "paused" ? "Publishing paused" : `Publishing Chapter ${activePublish.displayIndex ?? activePublish.chapterIndex}`}
+            {lockedQueue ? "Publishing paused — unlock wallet" : `Publishing Chapter ${activePublish.displayIndex ?? activePublish.chapterIndex}`}
           </button>
         ) : null}
         <div className="native-rail-spacer" />
@@ -260,7 +260,7 @@ export function App() {
         <div className="native-content">
           {tab === "reader" ? (
             openChapter ? (
-              <div className="native-reader-chapter"><NativeChapter chapterId={openChapter} onBack={() => setOpenChapter(null)} /></div>
+              <div className="native-reader-chapter"><NativeChapter chapterId={openChapter} onBack={() => setOpenChapter(null)} onOpenChapter={setOpenChapter} /></div>
             ) : (
               <section className="native-reader">
                 <div className="native-reader-hero">

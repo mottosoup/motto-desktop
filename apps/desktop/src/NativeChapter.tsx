@@ -51,7 +51,7 @@ type Purchase = {
   exists: boolean;
 };
 
-export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: () => void }) {
+export function NativeChapter({ chapterId, onBack, onOpenChapter }: { chapterId: Hex; onBack: () => void; onOpenChapter?: (id: Hex) => void }) {
   const { address, account, walletClient } = useNativeWallet();
   const prices = useUsdPrices();
   const publicClient = usePublicClient({ chainId: sei.id });
@@ -73,6 +73,41 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
     query: { enabled: Boolean(hasMarket && chapterId) },
   });
   const chapter = chapterQuery.data as Chapter | undefined;
+  const paidChapter = Boolean(chapter && !chapter.free);
+  const revisionsQuery = useQuery({
+    queryKey: ["native-chapter-revisions", sei.id, chapter?.publisher, chapter?.chapterIndex.toString()],
+    enabled: Boolean(paidChapter && chapter?.exists && publicClient && marketAddress),
+    queryFn: async () => {
+      const ids = (await publicClient!.readContract({
+        address: marketAddress!,
+        abi: mottoMarketAbi,
+        functionName: "getPublisherChapters",
+        args: [chapter!.publisher],
+      })) as readonly Hex[];
+      const rows = await Promise.all(ids.map(async (id) => {
+        try {
+          const value = (await publicClient!.readContract({
+            address: marketAddress!,
+            abi: mottoMarketAbi,
+            functionName: "getChapter",
+            args: [id],
+          })) as { chapterIndex: bigint; publishedAt: bigint; exists: boolean };
+          return value.exists && Number(value.chapterIndex) === Number(chapter!.chapterIndex)
+            ? { id, publishedAt: Number(value.publishedAt) }
+            : undefined;
+        } catch {
+          return undefined;
+        }
+      }));
+      const matches = rows.filter((row): row is { id: Hex; publishedAt: number } => row !== undefined).sort((a, b) => b.publishedAt - a.publishedAt || b.id.localeCompare(a.id));
+      if (!matches[0]) throw new Error("No revisions found.");
+      return matches[0];
+    },
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const superseded = Boolean(paidChapter && revisionsQuery.data && revisionsQuery.data.id.toLowerCase() !== chapterId.toLowerCase());
+  const revisionUnavailable = Boolean(paidChapter && revisionsQuery.isError);
 
   const purchaseQuery = useReadContract({
     chainId: sei.id,
@@ -240,6 +275,14 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
   }, [purchase?.exists, purchase?.released, purchase?.refunded, purchaseQuery.refetch]);
 
   async function buy() {
+    if (superseded) {
+      setError("This is an outdated revision. Open the latest revision before buying.");
+      return;
+    }
+    if (revisionUnavailable || revisionsQuery.isLoading) {
+      setError("Could not verify this is the latest revision. Wait for the check and try again.");
+      return;
+    }
     if (!chapter || !manifest || manifest.type !== "motto.chapter.paid") return;
     if (!address || !account || !walletClient || !publicClient || !marketAddress) {
       setError("Unlock your wallet first.");
@@ -323,6 +366,11 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
           </p>
           {error ? <p className="error">{error}</p> : null}
           {status ? <p className="status">{status}</p> : null}
+          {superseded ? (
+            <p className="error">This is an outdated revision. Buying it is disabled. {onOpenChapter ? <button className="link" onClick={() => onOpenChapter(revisionsQuery.data!.id)}>Open latest revision</button> : null}</p>
+          ) : revisionUnavailable ? (
+            <p className="error">Could not verify whether this is the latest revision. Buying is blocked.</p>
+          ) : null}
           {passwordRequired ? (
             <form className="password-gate" onSubmit={(event) => {
               event.preventDefault();
@@ -344,9 +392,17 @@ export function NativeChapter({ chapterId, onBack }: { chapterId: Hex; onBack: (
           ) : manifest.type === "motto.chapter.paid" ? (
             <div className="buy-panel">
               <p>Buying gives your wallet an entitlement. An agent releases the chapter key after payment.</p>
-              <button disabled={buying || purchase?.released} onClick={buy}>
-                {purchase?.released ? "Purchased" : buying ? "Purchasing…" : `Buy chapter${prices.data ? ` · ≈ ${formatUsd(usdValue(chapter!.price, 18, prices.data.sei))}` : ""}`}
-              </button>
+              {superseded ? (
+                onOpenChapter ? <button onClick={() => onOpenChapter(revisionsQuery.data!.id)}>Open latest revision</button> : null
+              ) : revisionUnavailable ? (
+                <button onClick={() => void revisionsQuery.refetch()}>Retry revision check</button>
+              ) : revisionsQuery.isLoading ? (
+                <button disabled>Checking latest revision…</button>
+              ) : (
+                <button disabled={buying || purchase?.released} onClick={buy}>
+                  {purchase?.released ? "Purchased" : buying ? "Purchasing…" : `Buy chapter${prices.data ? ` · ≈ ${formatUsd(usdValue(chapter!.price, 18, prices.data.sei))}` : ""}`}
+                </button>
+              )}
               {buying || purchase?.released ? <small>Key release can take a few moments.</small> : null}
             </div>
           ) : null}

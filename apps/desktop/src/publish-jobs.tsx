@@ -98,6 +98,8 @@ type PublishJobs = {
   dismissOverlay: () => void;
   start: (input: StartInput) => Promise<void>;
   resume: (id: string, file?: File) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  lockedQueue: boolean;
   requestPublisherChapters: () => void;
 };
 
@@ -124,6 +126,17 @@ async function loadRecords(): Promise<JobRecord[]> {
   });
   db.close();
   return records;
+}
+
+async function deleteRecord(id: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
 }
 
 async function saveRecord(record: JobRecord): Promise<void> {
@@ -184,6 +197,7 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<PublishJob[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [overlayJobId, setOverlayJobId] = useState<string | undefined>();
   const records = useRef(new Map<string, JobRecord>());
   const running = useRef(new Set<string>());
 
@@ -223,6 +237,7 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
     async (job: PublishJob, cause: unknown): Promise<void> => {
       const message = cause instanceof Error ? cause.message : String(cause);
       await patch(job, { stage: "error", message: "Publishing stopped", error: message });
+      setOverlayJobId(job.id);
       setOverlayOpen(true);
     },
     [patch],
@@ -485,6 +500,7 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
       records.current.set(id, record);
       sync();
       await saveRecord(record);
+      setOverlayJobId(id);
       setOverlayOpen(true);
     },
     [address, arweaveJwk, sync],
@@ -496,10 +512,24 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
       if (!record) return;
       if (file) record.file = file;
       const job = await patch(record.job, { stage: "queued", message: "Resuming publication…", error: undefined });
+      setOverlayJobId(id);
       setOverlayOpen(true);
       void job;
     },
     [patch],
+  );
+
+  const remove = useCallback(
+    async (id: string) => {
+      const record = records.current.get(id);
+      if (!record) return;
+      if (isActive(record.job.stage)) throw new Error("Wait for this job to stop before deleting it.");
+      await deleteRecord(id);
+      records.current.delete(id);
+      setJobs((current) => current.filter((job) => job.id !== id));
+      if (overlayJobId === id) setOverlayOpen(false);
+    },
+    [overlayJobId],
   );
 
   const requestPublisherChapters = useCallback(() => {
@@ -508,13 +538,16 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
     setOverlayOpen(false);
   }, []);
 
+  const fallbackOverlay = jobs.find((job) => isActive(job.stage) && job.stage !== "queued") ?? jobs.find((job) => isActive(job.stage)) ?? jobs.find((job) => job.stage === "error" || job.stage === "done");
   const value: PublishJobs = {
     jobs,
-    overlayJob: jobs.find((job) => isActive(job.stage) && job.stage !== "queued") ?? jobs.find((job) => isActive(job.stage)) ?? jobs.find((job) => job.stage === "error" || job.stage === "done"),
+    overlayJob: jobs.find((job) => job.id === overlayJobId) ?? fallbackOverlay,
     overlayOpen,
     dismissOverlay: () => setOverlayOpen(false),
     start,
     resume,
+    remove,
+    lockedQueue: jobs.some((job) => job.stage === "queued") && !arweaveJwk,
     requestPublisherChapters,
   };
 
