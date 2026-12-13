@@ -74,12 +74,12 @@ try {
   if (!contract) throw new Error("deployment failed");
 
   const gatewayFiles = new Map();
-  async function publish(index, title, password, access) {
+  async function publish(index, title, password, access, scope = "chapter", comicId = undefined) {
     const prepared = prepareFreeContent({ plaintext: svg, password, chainId: 1328, contract, publisher: publisher.address, chapterIndex: index });
     const contentId = `C${index}`.padEnd(43, "x");
     const manifest = await buildFreeManifest({
       publisher: publisher.address, chapterIndex: index, title, content: `ar://${contentId}`,
-      prepared, access, passwordScope: "chapter", chainId: 1328, contract, account: publisher,
+      prepared, access, passwordScope: scope, comicId, chainId: 1328, contract, account: publisher,
     });
     const manifestTx = keccak256(stringToHex(`encrypted-free-${index}`));
     const manifestId = Buffer.from(manifestTx.slice(2), "hex").toString("base64url");
@@ -94,6 +94,7 @@ try {
   }
   const normal = await publish(1, "Encrypted Free", DEFAULT_FREE_PASSWORD, "default");
   const protectedChapter = await publish(2, "Password Free", "letmein", "password");
+  const comicChapter = await publish(3, "Comic Password", "comic-pass", "password", "comic", "comic-a");
 
   gateway = createServer((request, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");
@@ -142,7 +143,18 @@ try {
   const protectedSrc = await page.locator(".reader-panel img").getAttribute("src");
   if (!protectedSrc?.startsWith("blob:")) throw new Error("password chapter did not render");
   await page.screenshot({ path: "/tmp/motto-pwa-encrypted-password.png", fullPage: true });
-  console.log(JSON.stringify({ normal: normal.manifest.chapterId, protected: protectedChapter.manifest.chapterId, errors }));
+
+  await page.goto(`http://localhost:${pwaPort}/chapter/${comicChapter.manifest.chapterId}`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Password protected" }).waitFor({ timeout: 15_000 });
+  await page.getByLabel("Password").fill("comic-pass");
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await page.locator(".reader-panel img").waitFor({ timeout: 15_000 });
+  await page.goto(`http://localhost:${pwaPort}/chapter/${comicChapter.manifest.chapterId}`, { waitUntil: "domcontentloaded" });
+  await page.locator(".reader-panel img").waitFor({ timeout: 15_000 });
+  const comicSrc = await page.locator(".reader-panel img").getAttribute("src");
+  if (!comicSrc?.startsWith("blob:")) throw new Error("comic password cache did not unlock");
+  await page.screenshot({ path: "/tmp/motto-pwa-encrypted-comic.png", fullPage: true });
+  console.log(JSON.stringify({ normal: normal.manifest.chapterId, protected: protectedChapter.manifest.chapterId, comic: comicChapter.manifest.chapterId, errors }));
   await browser.close();
 } finally {
   pwa?.kill("SIGTERM");
