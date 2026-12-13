@@ -270,7 +270,56 @@ try {
   const source = await image.getAttribute("src");
   if (!source?.startsWith("blob:")) throw new Error("paid image did not render");
   await page.screenshot({ path: "/tmp/motto-pwa-paid.png", fullPage: true });
-  console.log(JSON.stringify({ chapterId: manifest.chapterId, contract, screenshot: "/tmp/motto-pwa-paid.png" }));
+
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("motto");
+    request.onsuccess = () => resolve(undefined);
+    request.onerror = () => reject(request.error);
+  }));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "The Paid Chapter" }).waitFor({ timeout: 15_000 });
+  await page.locator(".wallet-chip").first().click();
+  await page.waitForFunction(() => Boolean(document.querySelector(".wallet-chip")?.textContent?.includes("…")));
+  await page.getByText("Key not on this device").waitFor({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Recover access" }).click();
+
+  const pending = await (async () => {
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+      const record = await pub.readContract({
+        address: contract,
+        abi: artifact.abi,
+        functionName: "getPurchase",
+        args: [manifest.chapterId, buyer.address],
+      });
+      if (record.rewrapPending) return record.pendingRewrapKey;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    throw new Error("rewrap was not requested");
+  })();
+
+  const rewrapped = await sealToPublicKey({
+    publicKey: hexToBytes(pending),
+    plaintext: chapterKey,
+    info: keywrapInfo({
+      chainId: 1328,
+      contract,
+      chapterId: manifest.chapterId,
+      buyer: buyer.address,
+      buyerHpkePublicKey: hexToBytes(pending),
+      manifestHash: manifestHash(manifest),
+    }),
+  });
+  const fulfill = await agentWallet.writeContract({
+    address: contract,
+    abi: artifact.abi,
+    functionName: "fulfillRewrap",
+    args: [manifest.chapterId, buyer.address, pending, bytesToHex(packWrappedKey(rewrapped.enc, rewrapped.ciphertext))],
+  });
+  await pub.waitForTransactionReceipt({ hash: fulfill });
+  await page.locator(".reader-panel img").waitFor({ timeout: 30_000 });
+  await page.screenshot({ path: "/tmp/motto-pwa-rewrap.png", fullPage: true });
+  console.log(JSON.stringify({ chapterId: manifest.chapterId, contract, screenshot: "/tmp/motto-pwa-rewrap.png" }));
   await browser.close();
 } finally {
   pwa?.kill("SIGTERM");
