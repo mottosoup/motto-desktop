@@ -21,6 +21,7 @@ import { arweaveIdToBytes32, uploadData } from "./publisher.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { addActivity } from "./activity.js";
+import { parseChainIndex, parseChapterNumber, parsePaidPrice } from "./publish-validation.js";
 
 const DB_NAME = "motto-publish-jobs";
 const STORE = "jobs";
@@ -437,18 +438,10 @@ export function PublishJobsProvider({ children }: { children: ReactNode }) {
   const start = useCallback(
     async (input: StartInput) => {
       if (!address || !arweaveJwk) throw new Error("Unlock your wallet first.");
-      const chapterText = input.chapterIndex.trim();
-      if (!/^\d+$/.test(chapterText)) throw new Error("Chapter index must be a whole number.");
-      const index = Number(chapterText);
-      if (!Number.isSafeInteger(index) || index < 0) throw new Error("Chapter index must be a non-negative integer.");
-      if (input.displayIndex !== undefined && (!Number.isSafeInteger(input.displayIndex) || input.displayIndex < 1)) {
-        throw new Error("Chapter number must be a positive whole number.");
-      }
+      const index = parseChainIndex(input.chapterIndex);
+      if (input.displayIndex !== undefined) parseChapterNumber(String(input.displayIndex));
       if (input.mode === "paid") {
-        const priceText = input.price.trim();
-        if (!/^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/.test(priceText) || parseEther(priceText) <= 0n) {
-          throw new Error("Enter a price greater than 0, up to 18 decimals.");
-        }
+        parsePaidPrice(input.price);
         const descriptors = (JSON.parse(input.agentJson) as unknown[]).map((value) => AgentDescriptorSchema.parse(value));
         for (const descriptor of descriptors) {
           if (!(await verifyAgentDescriptor(descriptor))) throw new Error("Agent descriptor signature invalid");
