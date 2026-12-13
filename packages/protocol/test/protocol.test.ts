@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FREE_PASSWORD,
   buildFreeManifest,
+  buildPaidManifest,
   computeChapterId,
   contentAd,
   decryptContent,
   decryptFreeContent,
   prepareFreeContent,
+  preparePaidContent,
   encryptContent,
   formatUsd,
   generateHpkeKeyPair,
@@ -172,6 +174,7 @@ describe("encrypted free chapters", () => {
       account,
     });
     expect(manifest.type).toBe("motto.chapter.free");
+    if (manifest.type !== "motto.chapter.free") throw new Error("expected free manifest");
     expect(manifest.encryption).toBe("xchacha20poly1305");
     expect(manifest.access).toBe("password");
     expect(manifest.plaintextHash).toBe(prepared.plaintextHash);
@@ -307,7 +310,6 @@ describe("agent descriptor", () => {
   });
 });
 
-import { buildFreeManifest, buildPaidManifest, preparePaidContent } from "../src/publish.js";
 import { privateKeyToAccount as publisherAccount } from "viem/accounts";
 
 describe("publisher manifests", () => {

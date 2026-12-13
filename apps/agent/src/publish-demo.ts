@@ -1,5 +1,5 @@
 import { buildFreeManifest, manifestHash } from "@motto/protocol";
-import { createPublicClient, createWalletClient, defineChain, http, keccak256, stringToHex } from "viem";
+import { createPublicClient, createWalletClient, defineChain, http, keccak256, stringToHex, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { mkdir, writeFile } from "node:fs/promises";
 
@@ -34,7 +34,7 @@ const hash = await wallet.writeContract({
   address: contract,
   abi: (await import("@motto/protocol")).mottoMarketAbi,
   functionName: "publishFreeChapter",
-  args: [manifest.chapterId, BigInt(chapterIndex), manifestTx, manifestHash(manifest), manifest.contentHash],
+  args: [manifest.chapterId as Hex, BigInt(chapterIndex), manifestTx, manifestHash(manifest), manifest.contentHash as Hex],
 });
 await pub.waitForTransactionReceipt({ hash });
 const output = {
