@@ -285,7 +285,7 @@ export function ChapterPage() {
       if (!element) return;
       const rect = element.getBoundingClientRect();
       const scrollable = Math.max(rect.height - window.innerHeight, 1);
-      const read = Math.min(Math.max(-rect.top, 0), scrollable);
+      const read = rect.bottom <= window.innerHeight ? rect.height : Math.min(Math.max(-rect.top, 0), scrollable);
       setProgress(Math.round((read / scrollable) * 100));
     };
     update();
@@ -498,7 +498,7 @@ export function ChapterPage() {
                   <div className="step current"><span className="dot">2</span><div><strong>Agent release</strong><span>Waiting for a key grant</span></div></div>
                   <div className="step"><span className="dot">3</span><div><strong>Ready to read</strong><span>Decrypts automatically</span></div></div>
                 </div>
-                <p className="fine">You can leave this screen. The chapter will appear in your library when ready.</p>
+                <p className="fine">Keep this screen open until the key arrives.</p>
               </div>
             ) : released ? (
               <div className="delivery-card">

@@ -62,7 +62,14 @@ export function PublisherPage() {
         <span>Following changes your local list only. It never locks or unlocks a chapter.</span>
       </div>
       <div className="section-title"><h2>Catalog</h2><span className="chip outline">{chapters.length}</span></div>
-      {!catalog.isLoading && chapters.length === 0 ? (
+      {catalog.error ? (
+        <div className="notice danger">
+          <Icon name="warning" />
+          <span>Could not load this publisher’s catalog.</span>
+          <button className="text-btn" onClick={() => void catalog.refetch()}>Retry</button>
+        </div>
+      ) : null}
+      {!catalog.isLoading && !catalog.error && chapters.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon"><Icon name="book" /></div>
           <h2>No chapters yet.</h2>

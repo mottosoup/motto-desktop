@@ -202,6 +202,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
 
   async function preparePaid() {
     setError("");
+    if (!revision && (catalog.isLoading || catalog.error)) return setError("Load the publisher catalog before adding a chapter.");
     if (!file || !address || !marketAddress) return setError("Choose a chapter file and unlock your wallet.");
     const index = chainChapterIndex;
     if (!Number.isSafeInteger(index) || index < 1) return setError("Chapter index allocation failed.");
@@ -233,6 +234,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
   async function publish(comic: Comic) {
     setError("");
     if (!hasMarket || !marketAddress) return setError("Market address is not configured.");
+    if (!revision && (catalog.isLoading || catalog.error)) return setError("Load the publisher catalog before adding a chapter.");
     if (!file || !arweaveJwk || !address || !walletClient) return setError("Unlock your wallet and choose a chapter file.");
     try {
       const displayIndex = Number(chapterIndex);
@@ -354,7 +356,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           {archivedRows.length > 0 ? <button className="publisher-link" onClick={() => setShowArchived((value) => !value)}>{showArchived ? "Hide archived" : "Show archived"}</button> : null}
         </div>
         {catalog.isLoading && allRows.length === 0 ? <NativeLoading compact label="Reading chapters…" /> : null}
-        {allRows.length === 0 && !catalog.isLoading ? <p className="publisher-empty">No chapters in this comic.</p> : null}
+        {catalog.error ? <p className="publisher-error">Could not load publisher chapters. <button className="publisher-link" onClick={() => void catalog.refetch()}>Retry</button></p> : null}
+        {allRows.length === 0 && !catalog.isLoading && !catalog.error ? <p className="publisher-empty">No chapters in this comic.</p> : null}
         {allRows.length > 0 && rows.length === 0 ? <p className="publisher-empty">All chapters are archived.</p> : null}
         <div className="comic-chapter-list">
           {rows.map((row) => {

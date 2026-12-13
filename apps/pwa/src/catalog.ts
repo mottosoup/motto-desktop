@@ -39,7 +39,7 @@ export async function fetchCatalog(
   publicClient: NonNullable<ReturnType<typeof usePublicClient>>,
   publisher: Address,
 ): Promise<CatalogChapter[]> {
-  if (!marketAddress || !hasMarket) return [];
+  if (!marketAddress || !hasMarket) throw new Error("Market address missing");
   const market = marketAddress;
   const ids = (await publicClient.readContract({
     address: market,

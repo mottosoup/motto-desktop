@@ -208,7 +208,9 @@ export function App() {
   const current = titles[tab];
   const recent = library[0];
   const catalog = useNativeCatalog(publisherAddress);
-  const featured = catalog.data?.[catalog.data.length - 1];
+  const featured = catalog.data && catalog.data.length > 0
+    ? catalog.data.reduce((current, chapter) => chapter.publishedAt >= current.publishedAt ? chapter : current)
+    : undefined;
 
   return (
     <div className="native-shell">
@@ -348,9 +350,10 @@ export function App() {
                 <label>Arweave JWK path<input value={agentJwkFile} onChange={(event) => setAgentJwkFile(event.target.value)} placeholder="~/.motto/agent-arweave.json" /></label>
               </div>
               <div className="native-actions">
-                <button disabled={agentProcess?.running} onClick={startAgent}>Start agent</button>
+                <button disabled={!agentKey || agentProcess?.running} onClick={startAgent}>Start agent</button>
                 <button disabled={!agentProcess?.running} onClick={stopAgent}>Stop agent</button>
               </div>
+              {error ? <p className="native-error">{error}</p> : null}
               <p className="native-fine">The agent service is separate. It watches Sei, applies to offers, releases wrapped keys, and handles rewraps through the configured Tor proxy.</p>
             </section>
           ) : null}

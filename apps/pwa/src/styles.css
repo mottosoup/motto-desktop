@@ -127,19 +127,12 @@ a { color: inherit; text-decoration: none; }
   border-radius: 9px;
   border: 1.5px solid var(--ink);
   box-shadow: 5px 6px 0 #2c2833;
-  display: flex;
-  align-items: flex-end;
-  padding: 8px;
-  color: #fffaf1;
-  font-family: var(--display);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -.02em;
+  object-fit: cover;
+  background: #dedce0;
 }
-.welcome-cover.one { left: 20px; top: 22px; background: linear-gradient(155deg,#7d6b9e 0 45%,#3f3559 45% 64%,#d98b70 64%); transform: rotate(-6deg); }
-.welcome-cover.two { left: 112px; top: 13px; background: linear-gradient(155deg,#8fb8a7 0 45%,#315b55 45% 64%,#e4b07a 64%); transform: rotate(3deg); }
-.welcome-cover.three { right: 18px; top: 25px; background: linear-gradient(155deg,#c68fa5 0 45%,#6e3e59 45% 64%,#e6c987 64%); transform: rotate(7deg); }
+.welcome-cover.one { left: 20px; top: 22px; transform: rotate(-6deg); }
+.welcome-cover.two { left: 112px; top: 13px; transform: rotate(3deg); }
+.welcome-cover.three { right: 18px; top: 25px; transform: rotate(7deg); }
 .welcome-h1 { font-size: clamp(38px, 11vw, 50px); line-height: .95; letter-spacing: -.065em; margin-bottom: 12px; }
 .welcome-copy { font-size: 12.5px; line-height: 1.6; color: var(--muted); max-width: 330px; }
 .code-card { margin-top: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 14px; }

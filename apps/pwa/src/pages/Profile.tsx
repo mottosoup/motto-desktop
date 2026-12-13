@@ -110,7 +110,7 @@ export function ProfilePage() {
       <Link className="profile-row" to="/welcome"><Icon name="plus" /><span>Add another publisher</span><small>Link or address</small></Link>
 
       <div className="settings-label">Reading</div>
-      <Link className="profile-row" to="/library"><Icon name="book" /><span>Library</span><small>{follows.length} publishers</small></Link>
+      <Link className="profile-row" to="/library"><Icon name="book" /><span>Library</span><small>{loadLibrary().length} chapter{loadLibrary().length === 1 ? "" : "s"}</small></Link>
       <Link className="profile-row" to="/downloads"><Icon name="download" /><span>Downloads</span><small>Offline chapters</small></Link>
       <button className="profile-row" disabled={restoring} onClick={() => void restore()}>
         <Icon name="shield" /><span>{restoring ? "Restoring…" : "Restore purchases"}</span><small>Wallet-based</small>

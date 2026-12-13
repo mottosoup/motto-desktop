@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { BottomNav } from "./components/BottomNav.js";
 import { DesktopNav } from "./components/DesktopNav.js";
 import { Icon } from "./components/Icon.js";
@@ -11,9 +12,18 @@ import { ProfilePage } from "./pages/Profile.js";
 import { PublisherPage } from "./pages/Publisher.js";
 import { Welcome } from "./pages/Welcome.js";
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <div className="reader-shell">
+      <ScrollToTop />
       <DesktopNav />
       <main className="app">
         <header className="topbar app-topbar">

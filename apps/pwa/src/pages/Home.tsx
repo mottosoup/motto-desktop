@@ -27,7 +27,9 @@ export function Home() {
 
   const catalog = usePublisherCatalog(publisher?.address);
   const chapters = catalog.data ?? [];
-  const latest = chapters[chapters.length - 1];
+  const latest = chapters.length > 0
+    ? chapters.reduce((current, chapter) => chapter.publishedAt >= current.publishedAt ? chapter : current)
+    : undefined;
   const ordered = useMemo(() => [...chapters].reverse(), [chapters]);
 
   function choose(next: PublisherProfile) {
@@ -96,11 +98,11 @@ export function Home() {
       ) : null}
 
       {catalog.error ? <div className="notice danger"><Icon name="warning" /><span>Could not load this publisher’s catalog.</span></div> : null}
-      {!catalog.isLoading && chapters.length === 0 ? (
+      {!catalog.isLoading && !catalog.error && chapters.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon"><Icon name="book" /></div>
           <h2>Nothing published yet.</h2>
-          <p>This publisher hasn’t listed a chapter. Follow them to see new work when it arrives.</p>
+          <p>This publisher hasn’t listed a chapter yet.</p>
         </div>
       ) : null}
 
