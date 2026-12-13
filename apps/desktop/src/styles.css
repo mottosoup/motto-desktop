@@ -489,3 +489,11 @@ button,input,textarea,select { font:inherit; }
 }
 
 .publisher-bar > h2 { margin: 0; font: 700 24px/1 var(--display); letter-spacing: -.045em; }
+
+.native-hero-art { background: #e9e3d9; }
+.native-hero-art img { position: absolute; width: 86px; aspect-ratio: 2/3; object-fit: cover; border-radius: 9px; border: 1.5px solid var(--ink); box-shadow: 5px 6px 0 #2c2833; }
+.native-hero-art img:nth-child(1) { left: 22px; top: 38px; transform: rotate(-6deg); }
+.native-hero-art img:nth-child(2) { left: 125px; top: 24px; transform: rotate(3deg); }
+.native-hero-art img:nth-child(3) { right: 22px; top: 44px; transform: rotate(7deg); }
+.native-cover { display: block; width: 100%; object-fit: cover; background: #dedce0; }
+.comic-cover { display: block; object-fit: cover; background: #dedce0; }

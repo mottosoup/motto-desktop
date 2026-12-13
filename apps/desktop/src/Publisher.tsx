@@ -6,6 +6,7 @@ import {
 } from "@motto/protocol";
 import { formatEther, type Hex } from "viem";
 import { AtlasIcon } from "./AtlasIcon.js";
+import { coverImage } from "./images.js";
 import { useNativeCatalog, type NativeCatalogChapter } from "./catalog.js";
 import { createComic, loadComics, type Comic } from "./comics.js";
 import { NativeLoading } from "./NativeLoading.js";
@@ -209,13 +210,13 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           <div className="comic-grid">
             {cards.map(({ comic, rows }) => (
               <button className="comic-card" key={comic.id} onClick={() => setView({ kind: "comic", comicId: comic.id })}>
-                <span className={`comic-cover ${comic.accent}`}>{comic.title.slice(0, 1).toUpperCase()}</span>
+                <img className={`comic-cover ${comic.accent}`} src={coverImage(comic.id, 600, 400)} alt="" />
                 <span className="comic-card-copy"><strong>{comic.title}</strong><small>{comic.description || "No description"}</small><em>{rows.length} chapter{rows.length === 1 ? "" : "s"}</em></span>
               </button>
             ))}
             {older.length > 0 ? (
               <button className="comic-card" onClick={() => setView({ kind: "comic", comicId: unfiled.id })}>
-                <span className="comic-cover mint">{older.length}</span>
+                <img className="comic-cover mint" src={coverImage("older-chapters", 600, 400)} alt="" />
                 <span className="comic-card-copy"><strong>Older chapters</strong><small>{older.length} published chapter{older.length === 1 ? "" : "s"}</small></span>
               </button>
             ) : null}
@@ -239,7 +240,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
           {comic.id !== "unfiled" ? <button className="publisher-add" onClick={() => { setError(""); setView({ kind: "compose", comicId: comic.id }); }}><AtlasIcon name="plus" /> Add chapter</button> : null}
         </div>
         <div className="comic-hero">
-          <span className={`comic-cover large ${comic.accent}`}>{comic.title.slice(0, 1).toUpperCase()}</span>
+          <img className={`comic-cover large ${comic.accent}`} src={coverImage(comic.id)} alt="" />
           <div className="comic-hero-copy">
             <p className="publisher-overline">{comic.id === "unfiled" ? "Library" : "Comic"}</p>
             <h2>{comic.title}</h2>
