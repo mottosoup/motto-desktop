@@ -1,0 +1,38 @@
+name: Windows smoke
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile --allow-build=esbuild,bufferutil,keccak,utf-8-validate
+      - run: pnpm --filter @motto/agent binary
+        env:
+          MOTTO_AGENT_TARGET: x86_64-pc-windows-msvc
+      - run: bash scripts/setup-tor-sidecar.sh
+        env:
+          MOTTO_TOR_TARGET: x86_64-pc-windows-msvc
+      - run: pnpm --filter @motto/desktop tauri build --bundles nsis
+      - name: Install and smoke-test
+        shell: pwsh
+        run: ./scripts/windows-smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-smoke
+          path: windows-smoke.png
+          if-no-files-found: warn
