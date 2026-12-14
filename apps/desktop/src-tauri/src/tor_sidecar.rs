@@ -113,6 +113,8 @@ impl TorSidecar {
             windows_job::close(job);
             return Err(error);
         }
+        #[cfg(target_os = "macos")]
+        macos_signal::install(child.id());
 
         let output = Arc::new(Mutex::new(VecDeque::new()));
         if let Some(stdout) = child.stdout.take() {
@@ -153,6 +155,8 @@ impl TorSidecar {
 
 impl Drop for TorSidecar {
     fn drop(&mut self) {
+        #[cfg(target_os = "macos")]
+        macos_signal::clear();
         if let Ok(mut guard) = self.child.lock() {
             if let Some(mut child) = guard.take() {
                 let _ = child.kill();
@@ -229,6 +233,37 @@ fn tor_dir(app: &AppHandle) -> PathBuf {
 
 fn quoted(path: &Path) -> String {
     format!("\"{}\"", path.display().to_string().replace('\\', "/"))
+}
+
+#[cfg(target_os = "macos")]
+mod macos_signal {
+    use std::sync::atomic::{AtomicI32, Ordering};
+
+    static TOR_PID: AtomicI32 = AtomicI32::new(0);
+
+    extern "C" fn handle(signal: libc::c_int) {
+        let pid = TOR_PID.load(Ordering::SeqCst);
+        if pid > 0 {
+            unsafe {
+                libc::kill(pid, libc::SIGTERM);
+            }
+        }
+        unsafe {
+            libc::_exit(128 + signal);
+        }
+    }
+
+    pub fn install(pid: u32) {
+        TOR_PID.store(pid as i32, Ordering::SeqCst);
+        unsafe {
+            libc::signal(libc::SIGTERM, handle as libc::sighandler_t);
+            libc::signal(libc::SIGINT, handle as libc::sighandler_t);
+        }
+    }
+
+    pub fn clear() {
+        TOR_PID.store(0, Ordering::SeqCst);
+    }
 }
 
 #[cfg(windows)]

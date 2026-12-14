@@ -31,7 +31,8 @@ jobs:
         with:
           name: macos-smoke
           path: |
-            /tmp/motto-macos.png
+            /tmp/motto-macos-reader.png
+            /tmp/motto-macos-settings.png
             /tmp/motto-macos-ax.txt
             /tmp/motto-macos-ax.err
           if-no-files-found: warn
