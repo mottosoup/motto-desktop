@@ -732,7 +732,6 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
                 <button className="publisher-secondary" onClick={async () => { try { await remove(job.id); setView({ kind: "comic", comicId: job.comicId ?? "unfiled" }); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete job."); } }}>Delete job</button>
               </>
             ) : null}
-            {job.chapterId ? <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${job.chapterId}`)}>Copy chapter link</button> : null}
           </>
         ) : null}
         {story ? (
@@ -742,7 +741,6 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
             <div className="publisher-detail-actions">
               <button className="publisher-publish" onClick={() => onOpenChapter(story.id)}>Open chapter</button>
               <button className="publisher-secondary" onClick={() => startRevision(comic, story)}>New revision</button>
-              <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${story.id}`)}>Copy link</button>
               <button className="publisher-secondary" onClick={() => archiveChapter(comic, story.id, !archived)}>{archived ? "Restore chapter" : "Archive chapter"}</button>
             </div>
             <p className="publisher-archive-note">Archiving only hides this chapter on this device. The Sei and Arweave copies stay available.</p>

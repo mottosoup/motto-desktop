@@ -13,12 +13,7 @@ export function Welcome() {
   function open() {
     const trimmed = value.trim();
     if (!trimmed) {
-      setError("Paste a publisher link, address, or chapter link.");
-      return;
-    }
-    const chapter = trimmed.match(/0x[0-9a-fA-F]{64}/)?.[0];
-    if (chapter) {
-      navigate(`/chapter/${chapter}`);
+      setError("Enter a publisher address or link.");
       return;
     }
     const address = parsePublisherLink(trimmed);
@@ -41,7 +36,7 @@ export function Welcome() {
       navigate(`/publisher/${demoPublisher.address}`);
       return;
     }
-    setError("That doesn’t match a publisher address, invite link, or chapter link.");
+    setError("That doesn’t match a publisher address or link.");
   }
 
   return (
@@ -59,21 +54,21 @@ export function Welcome() {
         </p>
 
         <div className="code-card">
-          <label htmlFor="publisher-link">Publisher link, address, or chapter link</label>
+          <label htmlFor="publisher-link">Publisher address or link</label>
           <div className="code-row">
             <input
               id="publisher-link"
               value={value}
               onChange={(event) => setValue(event.target.value)}
-              placeholder="0x… or motto://chapter/…"
+              placeholder="0x…"
               onKeyDown={(event) => {
                 if (event.key === "Enter") open();
               }}
             />
-            <button className="btn compact" onClick={open}>Open</button>
+            <button className="btn compact" onClick={open}>Follow</button>
           </div>
           {error ? <p className="field-error">{error}</p> : null}
-          <p className="field-hint">There is no global directory. Publishers share these links directly.</p>
+          <p className="field-hint">There is no global directory. Publishers share their page directly.</p>
         </div>
 
         {demo ? (

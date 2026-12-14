@@ -5,6 +5,7 @@ import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
 import { loadLibrary } from "./library.js";
+import { loadPublisher, savePublisher } from "./follows.js";
 import { useNativeCatalog } from "./catalog.js";
 import { formatEther, type Hex } from "viem";
 import { WalletPage } from "./WalletPage.js";
@@ -46,10 +47,11 @@ export function App() {
   const [agentJwkFile, setAgentJwkFile] = useState("");
   const [txId, setTxId] = useState("");
   const [result, setResult] = useState("");
-  const [chapterInput, setChapterInput] = useState("");
+  const [publisherInput, setPublisherInput] = useState("");
   const [openChapter, setOpenChapter] = useState<Hex | null>(null);
   const [library, setLibrary] = useState(loadLibrary);
-  const [publisherAddress, setPublisherAddress] = useState<`0x${string}` | undefined>();
+  const [publisherAddress, setPublisherAddress] = useState<`0x${string}` | undefined>(() => loadPublisher());
+  const [editingPublisher, setEditingPublisher] = useState(() => !loadPublisher());
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
@@ -205,7 +207,7 @@ export function App() {
   }
 
   const titles: Record<Tab, { title: string; copy: string }> = {
-    reader: { title: "Reader", copy: "Open a publisher link or chapter ID." },
+    reader: { title: "Reader", copy: "Follow a publisher to see their chapters." },
     publisher: { title: "Publisher", copy: "" },
     agent: { title: "Public agent", copy: "Accept chapters from publishers and release keys when they sell." },
     wallet: { title: "Wallet", copy: "AR pays for publishing. SEI is only for paid chapters." },
@@ -267,7 +269,7 @@ export function App() {
                   <div>
                     <p className="native-kicker">Reader</p>
                     <h2>{featured?.title ?? recent?.title ?? "Read the chapter."}<br />{featured || recent ? "Continue where you left off." : "Own the access."}</h2>
-                    <p>{featured ? `${featured.free ? "Free" : priceLabel(featured.price)} · Chapter ${featured.index} · ${featured.publisher.slice(0, 6)}…${featured.publisher.slice(-4)}` : recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Publishers share links directly. Free chapters need no wallet."}</p>
+                    <p>{featured ? `${featured.free ? "Free" : priceLabel(featured.price)} · Chapter ${featured.index} · ${featured.publisher.slice(0, 6)}…${featured.publisher.slice(-4)}` : recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Follow a publisher to see their chapters. Free chapters need no wallet."}</p>
                     {featured ? <button className="native-hero-cta" onClick={() => setOpenChapter(featured.id)}>Read latest chapter</button> : recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
                   <div className="native-hero-art">
@@ -276,22 +278,25 @@ export function App() {
                     <RemoteImage src={coverImage("motto-relay", 260, 390)} />
                   </div>
                 </div>
-                <div className="native-open">
-                  <div>
-                    <p className="native-kicker">Open a chapter</p>
-                    <p>Paste a chapter ID or a publisher link.</p>
+                {!publisherAddress || editingPublisher ? (
+                  <div className="native-open">
+                    <div>
+                      <p className="native-kicker">Follow a publisher</p>
+                      <p>Enter the address they shared with you.</p>
+                    </div>
+                    <div className="native-open-row">
+                      <input value={publisherInput} onChange={(event) => setPublisherInput(event.target.value)} placeholder="0x…" />
+                      <button disabled={!/^0x[0-9a-fA-F]{40}$/.test(publisherInput.trim())} onClick={() => {
+                        const address = publisherInput.trim() as `0x${string}`;
+                        savePublisher(address);
+                        setPublisherAddress(address);
+                        setPublisherInput("");
+                        setEditingPublisher(false);
+                      }}>Follow</button>
+                    </div>
                   </div>
-                  <div className="native-open-row">
-                    <input value={chapterInput} onChange={(event) => setChapterInput(event.target.value)} placeholder="motto://chapter/0x… or 0x…" />
-                    <button disabled={!/0x[0-9a-fA-F]{40}/.test(chapterInput)} onClick={() => {
-                      const chapter = chapterInput.match(/0x[0-9a-fA-F]{64}/)?.[0];
-                      const publisher = chapterInput.match(/0x[0-9a-fA-F]{40}/)?.[0];
-                      if (chapter) setOpenChapter(chapter as Hex);
-                      else if (publisher) setPublisherAddress(publisher as `0x${string}`);
-                    }}>Open</button>
-                  </div>
-                </div>
-                <div className="native-section-head"><h2>{publisherAddress ? "Publisher catalog" : "On this device"}</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
+                ) : null}
+                <div className="native-section-head"><h2>{publisherAddress ? "Publisher catalog" : "On this device"}</h2><div className="native-actions"><button onClick={() => setLibrary(loadLibrary())}>Refresh</button>{publisherAddress && !editingPublisher ? <button onClick={() => setEditingPublisher(true)}>Change publisher</button> : null}</div></div>
                 {catalog.isLoading ? <NativeLoading compact label="Reading the publisher…" /> : null}
                 {catalog.error ? <p className="native-error">Could not load this publisher.</p> : null}
                 {catalog.data && catalog.data.length > 0 ? (
@@ -304,7 +309,7 @@ export function App() {
                       </button>
                     ))}
                   </div>
-                ) : !publisherAddress && library.length === 0 ? <p className="native-empty">No chapters yet. Open a publisher link to start.</p> : !publisherAddress ? (
+                ) : !publisherAddress && library.length === 0 ? <p className="native-empty">No chapters yet. Follow a publisher to start.</p> : publisherAddress && !catalog.isLoading && !catalog.error && (!catalog.data || catalog.data.length === 0) ? <p className="native-empty">This publisher has no chapters yet.</p> : !publisherAddress ? (
                   <div className="native-grid">
                     {library.map((item) => (
                       <button className="native-book" key={item.chapterId} onClick={() => setOpenChapter(item.chapterId as Hex)}>

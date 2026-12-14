@@ -445,7 +445,7 @@ export function ChapterPage() {
     setDownloaded(true);
   }
 
-  if (!chapterId) return <p className="error">Invalid chapter link.</p>;
+  if (!chapterId) return <p className="error">Chapter not found.</p>;
   if (!hasMarket) {
     return (
       <section className="screen">
@@ -475,13 +475,6 @@ export function ChapterPage() {
           <Icon name="back" />
         </Link>
         <div className="topfill" />
-        <button
-          className="icon-btn"
-          aria-label="Copy chapter link"
-          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}/chapter/${chapterId}`)}
-        >
-          <Icon name="share" />
-        </button>
       </div>
 
       {chapterQuery.error ? <div className="notice danger"><Icon name="warning" /><span>{chapterQuery.error.message}</span></div> : null}
