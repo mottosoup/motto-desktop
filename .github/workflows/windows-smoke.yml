@@ -26,7 +26,7 @@ jobs:
       - run: bash scripts/setup-tor-sidecar.sh
         env:
           MOTTO_TOR_TARGET: x86_64-pc-windows-msvc
-      - run: pnpm --filter @motto/desktop tauri build --bundles nsis
+      - run: pnpm --filter @motto/desktop tauri build --bundles nsis --config src-tauri/tauri.windows-smoke.conf.json
       - name: Install and smoke-test
         shell: pwsh
         run: ./scripts/windows-smoke.ps1
