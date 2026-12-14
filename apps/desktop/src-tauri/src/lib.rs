@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
-mod tor_proxy;
+use tauri::{Manager, State};
 mod tor_sidecar;
 
 const RELEASE_KEY: &str = include_str!("../release-key.pub");
@@ -212,25 +211,24 @@ fn agent_process_status(state: State<AgentProcess>) -> AgentProcessStatus {
 }
 
 #[tauri::command]
-fn start_agent(
-    app: AppHandle,
-    state: State<AgentProcess>,
-    launch: AgentLaunch,
-) -> Result<(), String> {
+fn start_agent(state: State<AgentProcess>, launch: AgentLaunch) -> Result<(), String> {
     let mut slot = state.0.lock().map_err(|error| error.to_string())?;
     if slot.is_some() {
         return Err("agent service already running".into());
     }
     let binary = if launch.binary == "bundled" {
-        let resource = app
-            .path()
-            .resource_dir()
-            .map_err(|error| error.to_string())?
-            .join("motto-agent");
+        let directory =
+            tauri::utils::platform::external_bin_dir().map_err(|error| error.to_string())?;
+        let name = if cfg!(windows) {
+            "motto-agent.exe"
+        } else {
+            "motto-agent"
+        };
+        let resource = directory.join(name);
         if resource.exists() {
             resource
         } else {
-            std::path::PathBuf::from("motto-agent")
+            std::path::PathBuf::from(name)
         }
     } else {
         std::path::PathBuf::from(&launch.binary)
@@ -328,41 +326,10 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AgentProcess::default())
         .setup(|app| {
-            #[cfg(target_os = "linux")]
+            #[cfg(desktop)]
             {
                 let sidecar = tor_sidecar::TorSidecar::start(app.handle())?;
                 app.manage(sidecar);
-                let tor_proxy = format!("socks5h://127.0.0.1:{}", tor_sidecar::SOCKS_PORT);
-                let port = tauri::async_runtime::block_on(tor_proxy::start(&tor_proxy))?;
-                let proxy_url = format!("http://127.0.0.1:{port}");
-                let window = app
-                    .get_webview_window("main")
-                    .ok_or("main window missing")?;
-                let proxy_for_webview = proxy_url.clone();
-                window.with_webview(move |webview| {
-                    use webkit2gtk::{
-                        NetworkProxyMode, NetworkProxySettings, WebViewExt, WebsiteDataManagerExt,
-                    };
-                    let manager = webview
-                        .inner()
-                        .website_data_manager()
-                        .expect("webview data manager");
-                    let mut settings = NetworkProxySettings::new(
-                        Some(&proxy_for_webview),
-                        &[
-                            "localhost",
-                            "127.0.0.1",
-                            "::1",
-                            "tauri.localhost",
-                            "ipc.localhost",
-                        ],
-                    );
-                    for scheme in ["http", "https", "ws", "wss"] {
-                        settings.add_proxy_for_scheme(scheme, &proxy_for_webview);
-                    }
-                    manager
-                        .set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut settings));
-                })?;
             }
             Ok(())
         })

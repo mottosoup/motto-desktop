@@ -57,6 +57,38 @@ jobs:
       - run: cargo test -p motto-core
       - run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
 
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --allow-build=esbuild,bufferutil,keccak,utf-8-validate
+      - run: pnpm --filter @motto/agent binary
+        env:
+          MOTTO_AGENT_TARGET: ${{ matrix.target }}
+      - run: bash scripts/setup-tor-sidecar.sh
+        env:
+          MOTTO_TOR_TARGET: ${{ matrix.target }}
+      - run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
   local-e2e:
     runs-on: ubuntu-latest
     steps:

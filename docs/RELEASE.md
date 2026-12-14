@@ -8,7 +8,7 @@ Motto updates are distributed as public GitHub Releases and verified with a pinn
 - `update.sig` — base64 Ed25519 signature over the exact `update.json` bytes
 - platform binary — for example `Motto_0.1.0_amd64.deb`
 
-The current pre-alpha release is `v0.1.2`. The app fetches the GitHub API and assets through Tor. It verifies the manifest signature, version, platform, size, and SHA-256 before saving the asset. Installation is manual.
+The current pre-alpha release is `v0.1.2`. Native builds are published for Linux x86_64, Windows x86_64, macOS x86_64, and macOS arm64. The app fetches the GitHub API and assets through Tor. It verifies the manifest signature, version, platform, size, and SHA-256 before saving the asset. Installation is manual.
 
 ## Release key
 
@@ -33,14 +33,15 @@ Replace `release-key.pub` only with a signed transition release. Rotating the pi
 bash scripts/setup-tor-sidecar.sh
 pnpm --filter @motto/desktop tauri build --bundles deb
 RELEASE_SIGNING_KEY="$(cat ~/.motto/release-key.pem)" \
-  bash scripts/release-manifest.sh 0.1.0 \
-  target/release/bundle/deb/Motto_0.1.0_amd64.deb \
-  release "Motto 0.1.0" linux-x86_64
+  bash scripts/release-manifest.sh 0.1.0 release "Motto 0.1.0" \
+  linux-x86_64=target/release/bundle/deb/Motto_0.1.0_amd64.deb
 ```
 
 Upload `release/*` to the GitHub Release tagged `v0.1.0`.
 
-The GitHub workflow `Signed release` does this on `v*` tags using the `RELEASE_SIGNING_KEY` secret.
+The GitHub workflow `Release` builds and signs the manifest for Linux x86_64, Windows x86_64, macOS x86_64, and macOS arm64 on `v*` tags using the `RELEASE_SIGNING_KEY` secret.
+
+Windows and macOS artifacts are unsigned. Windows SmartScreen and macOS Gatekeeper warnings are expected. macOS may also block the nested Tor executable until the app is signed and notarized.
 
 ## Failure behavior
 

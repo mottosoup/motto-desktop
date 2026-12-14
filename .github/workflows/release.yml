@@ -1,4 +1,4 @@
-name: Signed release
+name: Release
 
 on:
   push:
@@ -9,8 +9,31 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x86_64
+            bundles: deb
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: windows-x86_64
+            bundles: nsis
+          - os: macos-15
+            target: aarch64-apple-darwin
+            platform: macos-aarch64
+            bundles: dmg
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            platform: macos-x86_64
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -21,23 +44,54 @@ jobs:
           node-version: 22
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update
-      - run: sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libxdo-dev libssl-dev
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libsoup-3.0-dev libxdo-dev libssl-dev
       - run: pnpm install --frozen-lockfile --allow-build=esbuild,bufferutil,keccak,utf-8-validate
       - run: pnpm --filter @motto/agent binary
+        env:
+          MOTTO_AGENT_TARGET: ${{ matrix.target }}
       - run: bash scripts/setup-tor-sidecar.sh
-      - run: pnpm --filter @motto/desktop tauri build --bundles deb
+        env:
+          MOTTO_TOR_TARGET: ${{ matrix.target }}
+      - run: pnpm --filter @motto/desktop tauri build --bundles ${{ matrix.bundles }}
+      - run: |
+          mkdir -p artifact
+          find target/release/bundle -type f \
+            \( -name '*.deb' -o -name '*.exe' -o -name '*.dmg' \) \
+            -exec cp {} artifact/ \;
+          test "$(find artifact -type f | wc -l)" -eq 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motto-${{ matrix.platform }}
+          path: artifact/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: motto-*
+          path: artifacts
       - name: Build signed manifest
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          asset="$(find target/release/bundle -name '*.deb' -print -quit)"
-          test -n "$asset"
+          set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          bash scripts/release-manifest.sh "$version" "$asset" release "Motto ${version}" linux-x86_64
-          cp "$asset" "release/$(basename "$asset")"
+          args=()
+          for directory in artifacts/motto-*; do
+            platform="${directory#artifacts/motto-}"
+            asset="$(find "$directory" -maxdepth 1 -type f -print -quit)"
+            test -n "$asset"
+            args+=("${platform}=${asset}")
+          done
+          bash scripts/release-manifest.sh "$version" release "Motto ${version}" "${args[@]}"
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release/*
+          files: release/*
           generate_release_notes: true
