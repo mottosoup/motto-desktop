@@ -27,7 +27,7 @@ import { useNativeCatalog, type NativeCatalogChapter } from "./catalog.js";
 import { createComic, loadComics, loadUnfiledHidden, setChapterArchived, setUnfiledChapterArchived, type Comic } from "./comics.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
-import { arweaveIdToBytes32, quoteArweave } from "./publisher.js";
+import { arweaveIdToBytes32, quoteArweave } from "./publish.js";
 import { fetchBalance } from "./arweave.js";
 import { formatAmount, isAffordable, totalArweave, totalSei } from "./publish-cost.js";
 import { useUsdPrices } from "./prices.js";

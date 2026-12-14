@@ -11,7 +11,7 @@ import { useUsdPrices } from "./prices.js";
 import type { JWKInterface } from "arweave";
 import { fetchBalance } from "./arweave.js";
 import { useNativeWallet } from "./native-wallet.js";
-import { sendArweave } from "./publisher.js";
+import { sendArweave } from "./publish.js";
 import { sei } from "./wallet.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { ActionOverlay } from "./ActionOverlay.js";

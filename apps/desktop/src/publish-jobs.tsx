@@ -17,7 +17,7 @@ import {
 } from "@motto/protocol";
 import { parseEther, type Hex, type LocalAccount, type WalletClient } from "viem";
 import type { PrivateKeyAccount } from "viem/accounts";
-import { arweaveIdToBytes32, uploadData } from "./publisher.js";
+import { arweaveIdToBytes32, uploadData } from "./publish.js";
 import { hasMarket, marketAddress, sei } from "./wallet.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { addActivity } from "./activity.js";
