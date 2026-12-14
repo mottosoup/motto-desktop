@@ -46,10 +46,17 @@ if (-not $cdpReady) {
     throw "WebView2 remote debugging did not open port 9222"
 }
 
-$torJson = & curl.exe -sS --max-time 60 --socks5-hostname 127.0.0.1:19050 https://check.torproject.org/api/ip
-if ($LASTEXITCODE -ne 0 -or $torJson -notmatch '"IsTor":true') {
-    throw "Tor verification failed: $torJson"
+$torJson = ""
+$torDeadline = (Get-Date).AddMinutes(3)
+while ((Get-Date) -lt $torDeadline) {
+    $candidate = & curl.exe -sS --max-time 30 --socks5-hostname 127.0.0.1:19050 https://check.torproject.org/api/ip 2>$null
+    if ($LASTEXITCODE -eq 0 -and $candidate -match '"IsTor":true') {
+        $torJson = $candidate
+        break
+    }
+    Start-Sleep -Seconds 3
 }
+if (-not $torJson) { throw "Tor verification failed after bootstrap wait" }
 Write-Host "Tor verification: $torJson"
 
 try {
