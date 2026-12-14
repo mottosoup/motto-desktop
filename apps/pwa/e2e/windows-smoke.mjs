@@ -16,7 +16,7 @@ await fields.nth(0).fill(passphrase);
 await fields.nth(1).fill(passphrase);
 await page.getByRole("button", { name: "Create wallet", exact: true }).click();
 await page.getByText("Without a backup, Motto cannot recover your wallet.", { exact: false }).waitFor({ timeout: 120000 });
-await page.getByRole("button", { name: "Cancel", exact: true }).click();
+await page.locator(".nw-overlay").click({ position: { x: 8, y: 8 } });
 await page.getByText("Lock wallet", { exact: true }).waitFor({ timeout: 30000 });
 await page.getByRole("button", { name: "Lock wallet", exact: true }).click();
 await page.getByRole("heading", { name: "Unlock your wallet." }).waitFor({ timeout: 30000 });
