@@ -11,8 +11,10 @@ if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)
 $exe = Get-ChildItem $installDir -Recurse -Filter motto-desktop.exe | Select-Object -First 1
 if (-not $exe) { throw "Motto executable not installed" }
 
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222"
-$app = Start-Process -FilePath $exe.FullName -PassThru
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222 --remote-allow-origins=*"
+$app = Start-Process -FilePath $exe.FullName -Environment @{
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9222 --remote-allow-origins=*"
+} -PassThru
 $deadline = (Get-Date).AddMinutes(3)
 $torReady = $false
 $cdpReady = $false
@@ -29,8 +31,20 @@ while ((Get-Date) -lt $deadline) {
     if ($torReady -and $cdpReady) { break }
     Start-Sleep -Seconds 2
 }
+$app.Refresh()
+if ($app.HasExited) { throw "Motto exited with code $($app.ExitCode)" }
 if (-not $torReady) { throw "Tor sidecar did not open port 19050" }
-if (-not $cdpReady) { throw "WebView2 remote debugging did not open port 9222" }
+if (-not $cdpReady) {
+    Write-Host "Motto PID: $($app.Id)"
+    Write-Host "Window title: $($app.MainWindowTitle)"
+    Get-Process motto-desktop,tor -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,MainWindowTitle | Format-Table | Out-String | Write-Host
+    Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+        Where-Object { $_.LocalPort -in 19050,9222 } |
+        Select-Object LocalAddress,LocalPort,OwningProcess | Format-Table | Out-String | Write-Host
+    Get-ChildItem "$env:LOCALAPPDATA\com.mottosoup.motto" -Recurse -Filter DevToolsActivePort -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host "DevToolsActivePort: $($_.FullName)"; Get-Content $_.FullName }
+    throw "WebView2 remote debugging did not open port 9222"
+}
 
 $torJson = & curl.exe -sS --max-time 60 --socks5-hostname 127.0.0.1:19050 https://check.torproject.org/api/ip
 if ($LASTEXITCODE -ne 0 -or $torJson -notmatch '"IsTor":true') {
