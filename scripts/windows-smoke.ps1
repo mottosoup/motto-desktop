@@ -60,7 +60,7 @@ if (-not $torJson) { throw "Tor verification failed after bootstrap wait" }
 Write-Host "Tor verification: $torJson"
 
 try {
-    & node scripts/windows-smoke.mjs
+    & node apps/pwa/e2e/windows-smoke.mjs
     if ($LASTEXITCODE -ne 0) { throw "UI smoke test failed" }
 } finally {
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
