@@ -1,3 +1,9 @@
+import glassOrchard from "./assets/covers/glass-orchard.webp";
+import lowTideRadio from "./assets/covers/low-tide-radio.webp";
+import theLanternLine from "./assets/covers/the-lantern-line.webp";
+
+export const welcomeCovers = [lowTideRadio, theLanternLine, glassOrchard] as const;
+
 function hash(value: string): string {
   let result = 2166136261;
   for (let index = 0; index < value.length; index += 1) {

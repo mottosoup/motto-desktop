@@ -1,3 +1,9 @@
+import glassOrchard from "./assets/covers/glass-orchard.webp";
+import lowTideRadio from "./assets/covers/low-tide-radio.webp";
+import theLanternLine from "./assets/covers/the-lantern-line.webp";
+
+export const heroCovers = [lowTideRadio, theLanternLine, glassOrchard] as const;
+
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { loadSettings } from "./settings.js";

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon.js";
-import { coverImage } from "../images.js";
+import { welcomeCovers } from "../images.js";
 import { demoPublisher, followPublisher, parsePublisherLink } from "../publishers.js";
 
 export function Welcome() {
@@ -42,9 +42,9 @@ export function Welcome() {
   return (
     <section className="screen welcome">
       <div className="welcome-art">
-        <img className="welcome-cover one" src={coverImage("welcome-signal", 300, 450)} alt="" />
-        <img className="welcome-cover two" src={coverImage("welcome-static", 300, 450)} alt="" />
-        <img className="welcome-cover three" src={coverImage("welcome-relay", 300, 450)} alt="" />
+        <img className="welcome-cover one" src={welcomeCovers[0]} alt="" />
+        <img className="welcome-cover two" src={welcomeCovers[1]} alt="" />
+        <img className="welcome-cover three" src={welcomeCovers[2]} alt="" />
       </div>
       <div className="welcome-copy-wrap">
         <p className="eyebrow">Independent publishers</p>

@@ -120,10 +120,6 @@ button,input,textarea,select { font:inherit; }
 .native-reader-hero h2 { margin:0 0 10px; font-family:var(--display); font-size:54px; line-height:.98; letter-spacing:-.06em; }
 .native-reader-hero p:not(.native-kicker) { margin:0; max-width:440px; font-size:13px; line-height:1.6; color:var(--muted); }
 .native-hero-art { height:240px; border-radius:22px; background:linear-gradient(135deg,#e9dff3,#d5e4dc 62%,#f4c9b5); position:relative; overflow:hidden; border:1px solid #2c283318; }
-.native-hero-art span { position:absolute; width:86px; aspect-ratio:2/3; border-radius:9px; border:1.5px solid var(--ink); box-shadow:5px 6px 0 #2c2833; display:flex; align-items:flex-end; padding:8px; color:#fffaf1; font-family:var(--display); font-size:10px; font-weight:800; line-height:1.02; }
-.native-hero-art span:nth-child(1) { left:22px; top:38px; background:linear-gradient(155deg,#7d6b9e 0 45%,#3f3559 45% 64%,#d98b70 64%); transform:rotate(-6deg); }
-.native-hero-art span:nth-child(2) { left:125px; top:24px; background:linear-gradient(155deg,#8fb8a7 0 45%,#315b55 45% 64%,#e4b07a 64%); transform:rotate(3deg); }
-.native-hero-art span:nth-child(3) { right:22px; top:44px; background:linear-gradient(155deg,#c68fa5 0 45%,#6e3e59 45% 64%,#e6c987 64%); transform:rotate(7deg); }
 .native-open { display:grid; grid-template-columns:280px minmax(0,1fr); gap:24px; align-items:end; padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--surface); margin-bottom:26px; }
 .native-open p:not(.native-kicker) { margin:0; font-size:11px; color:var(--muted); }
 .native-open-row { display:flex; gap:8px; }

@@ -10,7 +10,7 @@ import { useNativeCatalog } from "./catalog.js";
 import { formatEther, type Hex } from "viem";
 import { WalletPage } from "./WalletPage.js";
 import { NativeLoading } from "./NativeLoading.js";
-import { coverImage, RemoteImage } from "./images.js";
+import { coverImage, heroCovers, RemoteImage } from "./images.js";
 import { PublishOverlay } from "./PublishOverlay.js";
 import { usePublishJobs } from "./publish-jobs.js";
 import { useUsdPrices } from "./prices.js";
@@ -273,9 +273,7 @@ export function App() {
                     {featured ? <button className="native-hero-cta" onClick={() => setOpenChapter(featured.id)}>Read latest chapter</button> : recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
                   <div className="native-hero-art" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
+                    {heroCovers.map((src) => <img key={src} src={src} alt="" />)}
                   </div>
                 </div>
                 {!publisherAddress || editingPublisher ? (
