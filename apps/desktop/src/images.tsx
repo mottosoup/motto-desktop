@@ -16,7 +16,7 @@ export function coverImage(seed: string, width = 600, height = 900): string {
 }
 
 const loaded = new Map<string, Promise<string>>();
-const blank = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+const blank = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 function load(src: string): Promise<string> {
   let request = loaded.get(src);

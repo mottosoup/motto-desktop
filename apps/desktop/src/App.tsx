@@ -272,10 +272,10 @@ export function App() {
                     <p>{featured ? `${featured.free ? "Free" : priceLabel(featured.price)} · Chapter ${featured.index} · ${featured.publisher.slice(0, 6)}…${featured.publisher.slice(-4)}` : recent ? `${recent.publisher.slice(0, 6)}…${recent.publisher.slice(-4)} · saved on this device` : "No discovery feed. Follow a publisher to see their chapters. Free chapters need no wallet."}</p>
                     {featured ? <button className="native-hero-cta" onClick={() => setOpenChapter(featured.id)}>Read latest chapter</button> : recent ? <button className="native-hero-cta" onClick={() => setOpenChapter(recent.chapterId as Hex)}>Continue reading</button> : null}
                   </div>
-                  <div className="native-hero-art">
-                    <RemoteImage src={coverImage("motto-signal", 260, 390)} />
-                    <RemoteImage src={coverImage("motto-static", 260, 390)} />
-                    <RemoteImage src={coverImage("motto-relay", 260, 390)} />
+                  <div className="native-hero-art" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
                   </div>
                 </div>
                 {!publisherAddress || editingPublisher ? (
