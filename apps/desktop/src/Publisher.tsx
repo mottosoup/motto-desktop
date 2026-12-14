@@ -648,7 +648,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
               </div>
             )}
             <div className="publisher-submit">
-              <button className="publisher-publish" disabled={quoting || !arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson) || (mode === "free" && access === "password" && freePassword.length < 4)} onClick={() => void reviewPublish(comic)}>{quoting ? "Checking cost…" : "Review publish cost"}</button>
+              <button className="publisher-publish" disabled={quoting || !arweaveJwk || !file || !address || !walletClient || (mode === "paid" && !agentJson) || (mode === "free" && access === "password" && freePassword.length < 4)} onClick={() => void reviewPublish(comic)}>{quoting ? "Checking…" : "Review cost"}</button>
               <p>See the Arweave and Sei fees before anything is uploaded.</p>
             </div>
             {lockedQueue ? <p className="publisher-error">Wallet locked. A queued publish is paused; unlock in Wallet to continue.</p> : null}
@@ -662,7 +662,7 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
             <div className="publisher-agents-content">
               <Offers initialChapterId={preparedChapterId ?? ""} onAgents={(agents) => setAgentJson(JSON.stringify(agents))} />
               <label>Agent descriptors<textarea value={agentJson} onChange={(event) => setAgentJson(event.target.value)} placeholder="Paste signed descriptors" rows={4} /></label>
-              <button className="publisher-secondary" disabled={!file || !address} onClick={() => void preparePaid()}>Prepare chapter ID</button>
+              <button className="publisher-secondary" disabled={!file || !address} onClick={() => void preparePaid()}>Prepare</button>
               {preparedChapterId ? <code className="publisher-chapter-id">{preparedChapterId}</code> : null}
             </div>
           </details>
@@ -728,8 +728,8 @@ export function Publisher({ onOpenChapter }: { onOpenChapter: (chapterId: Hex) =
             {job.stage === "paused" || job.stage === "error" ? (
               <>
                 <label className="publisher-job-file">Choose chapter file{job.stage === "paused" ? "" : " (if needed)"}<input type="file" onChange={(event) => setResumeFile(event.target.files?.[0])} /></label>
-                <button className="publisher-secondary" disabled={job.stage === "paused" && !resumeFile} onClick={async () => { await resume(job.id, resumeFile); setResumeFile(undefined); }}>Resume publishing</button>
-                <button className="publisher-secondary" onClick={async () => { try { await remove(job.id); setView({ kind: "comic", comicId: job.comicId ?? "unfiled" }); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete job."); } }}>Delete stopped job</button>
+                <button className="publisher-secondary" disabled={job.stage === "paused" && !resumeFile} onClick={async () => { await resume(job.id, resumeFile); setResumeFile(undefined); }}>Resume</button>
+                <button className="publisher-secondary" onClick={async () => { try { await remove(job.id); setView({ kind: "comic", comicId: job.comicId ?? "unfiled" }); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not delete job."); } }}>Delete job</button>
               </>
             ) : null}
             {job.chapterId ? <button className="publisher-secondary" onClick={() => void navigator.clipboard?.writeText(`motto://chapter/${job.chapterId}`)}>Copy chapter link</button> : null}

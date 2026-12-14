@@ -348,7 +348,7 @@ export function App() {
                   <h2>{agentStatus?.configured ? agentStatus.address ?? "Descriptor found" : "No local agent descriptor"}</h2>
                   <p>{agentProcess?.running ? "Agent process is running." : agentStatus?.configured ? "The app can see the agent identity." : "Create an agent descriptor with the agent service, then refresh."}</p>
                 </div>
-                <button onClick={() => void refreshAgentStatus()}>Refresh status</button>
+                <button onClick={() => void refreshAgentStatus()}>Refresh</button>
               </div>
               <div className="native-form-grid">
                 <label>Agent binary<input value={agentBinary} onChange={(event) => setAgentBinary(event.target.value)} placeholder="bundled or /path/to/motto-agent" /></label>
@@ -368,12 +368,12 @@ export function App() {
           {tab === "settings" ? (
             <section className="native-settings">
               <div className="native-panel">
-                <div className="native-section-head"><h2>Updates</h2><span className="native-chip">Signed releases</span></div>
+                <div className="native-section-head"><h2>Updates</h2><span className="native-chip">Signed</span></div>
                 <p>Update checks and downloads go through Tor. The manifest must be signed by the offline release key; the asset hash is verified before saving.</p>
                 <div className="native-actions">
-                  <button onClick={checkUpdate}>Check signed release</button>
-                  {updateInfo?.asset ? <button onClick={downloadUpdate}>Download verified asset</button> : null}
-                  <a className="native-link" href={updateInfo?.release_url ?? "https://github.com/mottosoup/motto-desktop/releases"}>Manual release page</a>
+                  <button onClick={checkUpdate}>Check</button>
+                  {updateInfo?.asset ? <button onClick={downloadUpdate}>Download</button> : null}
+                  <a className="native-link" href={updateInfo?.release_url ?? "https://github.com/mottosoup/motto-desktop/releases"}>Release page</a>
                 </div>
                 {updateStatus ? <p className="native-status">{updateStatus}</p> : null}
                 {updateError ? <p className="native-error">{updateError}</p> : null}
@@ -396,10 +396,10 @@ export function App() {
               </div>
 
               <div className="native-panel">
-                <div className="native-section-head"><h2>Arweave diagnostic</h2></div>
+                <div className="native-section-head"><h2>Arweave check</h2></div>
                 <div className="native-open-row">
                   <input value={txId} onChange={(event) => setTxId(event.target.value)} placeholder="43-character id" />
-                  <button disabled={!txId} onClick={fetchArweave}>Fetch through Tor</button>
+                  <button disabled={!txId} onClick={fetchArweave}>Fetch</button>
                 </div>
                 {result ? <pre>{result}</pre> : null}
               </div>

@@ -367,7 +367,7 @@ export function NativeChapter({ chapterId, onBack, onOpenChapter }: { chapterId:
           {error ? <p className="error">{error}</p> : null}
           {status ? <p className="status">{status}</p> : null}
           {superseded ? (
-            <p className="error">This is an outdated revision. Buying it is disabled. {onOpenChapter ? <button className="link" onClick={() => onOpenChapter(revisionsQuery.data!.id)}>Open latest revision</button> : null}</p>
+            <p className="error">This is an outdated revision. Buying it is disabled. {onOpenChapter ? <button className="link" onClick={() => onOpenChapter(revisionsQuery.data!.id)}>Open latest</button> : null}</p>
           ) : revisionUnavailable ? (
             <p className="error">Could not verify whether this is the latest revision. Buying is blocked.</p>
           ) : null}
@@ -393,11 +393,11 @@ export function NativeChapter({ chapterId, onBack, onOpenChapter }: { chapterId:
             <div className="buy-panel">
               <p>Buying gives your wallet an entitlement. An agent releases the chapter key after payment.</p>
               {superseded ? (
-                onOpenChapter ? <button onClick={() => onOpenChapter(revisionsQuery.data!.id)}>Open latest revision</button> : null
+                onOpenChapter ? <button onClick={() => onOpenChapter(revisionsQuery.data!.id)}>Open latest</button> : null
               ) : revisionUnavailable ? (
-                <button onClick={() => void revisionsQuery.refetch()}>Retry revision check</button>
+                <button onClick={() => void revisionsQuery.refetch()}>Retry</button>
               ) : revisionsQuery.isLoading ? (
-                <button disabled>Checking latest revision…</button>
+                <button disabled>Checking…</button>
               ) : (
                 <button disabled={buying || purchase?.released} onClick={buy}>
                   {purchase?.released ? "Purchased" : buying ? "Purchasing…" : `Buy chapter${prices.data ? ` · ≈ ${formatUsd(usdValue(chapter!.price, 18, prices.data.sei))}` : ""}`}

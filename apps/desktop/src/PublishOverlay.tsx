@@ -30,8 +30,8 @@ export function PublishOverlay() {
         {overlayJob.stage === "paused" ? <p className="pub-overlay-warning">Publication is paused. Open your chapters and choose the file again to continue.</p> : null}
         {overlayJob.error ? <p className="native-error">{overlayJob.error}</p> : null}
         <div className="pub-overlay-actions">
-          <button className="nw-primary" onClick={requestPublisherChapters}>{overlayJob.stage === "done" ? "View my chapters" : "View publishing status"}</button>
-          {active ? <button className="nw-secondary" onClick={dismissOverlay}>Keep waiting in background</button> : null}
+          <button className="nw-primary" onClick={requestPublisherChapters}>{overlayJob.stage === "done" ? "View my chapters" : "View status"}</button>
+          {active ? <button className="nw-secondary" onClick={dismissOverlay}>Keep in background</button> : null}
         </div>
       </div>
     </div>

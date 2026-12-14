@@ -587,7 +587,7 @@ export function ChapterPage() {
             ) : revisionUnavailable ? (
               <button className="btn primary" onClick={() => void revisionsQuery.refetch()}>Retry revision check</button>
             ) : revisionsQuery.isLoading ? (
-              <button className="btn primary" disabled>Checking latest revision…</button>
+              <button className="btn primary" disabled>Checking…</button>
             ) : (
               <>
                 <button className="btn primary" onClick={() => setShowCheckout(true)}>
