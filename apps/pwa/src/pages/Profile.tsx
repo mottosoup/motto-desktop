@@ -125,6 +125,7 @@ export function ProfilePage() {
       </div>
       {restoreStatus ? <p className="fine">{restoreStatus}</p> : null}
       <p className="fine">The Reader PWA uses ordinary HTTPS. It is not a privacy client.</p>
+      <p className="fine">Motto Reader v{__APP_VERSION__}</p>
       {restoring ? <ActionOverlay title="Restoring purchases" message={restoreStatus || "Checking your wallet on Sei…"} /> : null}
     </section>
   );
