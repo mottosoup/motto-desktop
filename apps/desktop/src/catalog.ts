@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
 import {
@@ -60,7 +61,7 @@ async function loadChapter(
   const market = marketAddress;
   if (!market || !hasMarket) return undefined;
   try {
-    const raw = await withTimeout(fetchJson(arweaveIdFromBytes32(chapter.manifestTxId)), 5000);
+    const raw = await withTimeout(fetchJson(arweaveIdFromBytes32(chapter.manifestTxId)), 12000);
     if (!raw) return undefined;
     const manifest = parseManifest(raw);
     if (manifest.chapterId !== id || manifestHash(manifest) !== chapter.manifestHash) return undefined;
@@ -153,12 +154,72 @@ async function fetchCatalog(publicClient: ReaderClient, publisher: Address, allC
     .sort((a, b) => a.index - b.index || a.publishedAt - b.publishedAt);
 }
 
+const CATALOG_CACHE = "motto.desktop.catalog.v1";
+
+type StoredCatalogRow = Omit<NativeCatalogChapter, "price"> & { price: string };
+
+function catalogCacheKey(publisher: Address, allChapters: boolean): string {
+  return `${CATALOG_CACHE}:${sei.id}:${marketAddress?.toLowerCase()}:${publisher.toLowerCase()}:${allChapters ? "all" : "latest"}`;
+}
+
+function saveCatalogCache(publisher: Address, allChapters: boolean, rows: NativeCatalogChapter[]): void {
+  try {
+    const stored = rows.map(({ price, ...row }): StoredCatalogRow => ({ ...row, price: price.toString() }));
+    localStorage.setItem(catalogCacheKey(publisher, allChapters), JSON.stringify({ savedAt: Date.now(), rows: stored }));
+  } catch {
+    return;
+  }
+}
+
+function loadCatalogCache(
+  publisher: Address,
+  allChapters: boolean,
+): { rows: NativeCatalogChapter[]; savedAt: number } | undefined {
+  try {
+    const raw = localStorage.getItem(catalogCacheKey(publisher, allChapters));
+    if (!raw) return undefined;
+    const value = JSON.parse(raw) as { savedAt?: unknown; rows?: unknown };
+    if (typeof value.savedAt !== "number" || !Array.isArray(value.rows)) return undefined;
+    const rows: NativeCatalogChapter[] = [];
+    for (const item of value.rows) {
+      if (!item || typeof item !== "object") return undefined;
+      const row = item as Partial<StoredCatalogRow>;
+      if (
+        typeof row.id !== "string" ||
+        typeof row.publisher !== "string" ||
+        typeof row.price !== "string" ||
+        typeof row.title !== "string" ||
+        typeof row.index !== "number" ||
+        typeof row.free !== "boolean" ||
+        typeof row.publishedAt !== "number" ||
+        typeof row.manifest !== "object" ||
+        row.manifest === null
+      ) {
+        return undefined;
+      }
+      rows.push({ ...row, price: BigInt(row.price) } as NativeCatalogChapter);
+    }
+    return { rows, savedAt: value.savedAt };
+  } catch {
+    return undefined;
+  }
+}
+
 export function useNativeCatalog(publisher?: Address, allChapters = false) {
   const publicClient = usePublicClient({ chainId: sei.id });
+  const cached = useMemo(
+    () => (publisher && marketAddress ? loadCatalogCache(publisher, allChapters) : undefined),
+    [publisher, allChapters],
+  );
   return useQuery({
     queryKey: ["native-catalog", sei.id, publisher, allChapters],
     enabled: Boolean(publisher && publicClient && hasMarket),
-    queryFn: () => fetchCatalog(publicClient!, publisher!, allChapters),
+    queryFn: async () => {
+      const rows = await fetchCatalog(publicClient!, publisher!, allChapters);
+      saveCatalogCache(publisher!, allChapters, rows);
+      return rows;
+    },
+    ...(cached ? { initialData: cached.rows, initialDataUpdatedAt: cached.savedAt } : {}),
     staleTime: 60_000,
     retry: 1,
   });
