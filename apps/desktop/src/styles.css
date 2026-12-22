@@ -138,6 +138,9 @@ button,input,textarea,select { font:inherit; }
 .native-cover { aspect-ratio:2/3; border-radius:10px; background:linear-gradient(155deg,#7d6b9e 0 45%,#3f3559 45% 64%,#d98b70 64%); border:1px solid #2c283325; display:flex; align-items:center; justify-content:center; color:#fffaf1; font-family:var(--display); font-size:11px; font-weight:800; line-height:1.2; text-align:center; padding:10px; margin-bottom:8px; }
 .native-book strong { display:block; font-size:13px; line-height:1.3; }
 .native-book small { display:block; margin-top:3px; font-size:10px; color:var(--muted); }
+.native-publishers { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+.native-publisher-chip { border:1px solid var(--line); border-radius:999px; background:var(--paper); color:var(--muted); padding:7px 11px; font:inherit; font-size:10px; cursor:pointer; }
+.native-publisher-chip.active { background:var(--ink); border-color:var(--ink); color:var(--paper); }
 .native-empty { padding:40px 0; font-size:12px; color:var(--muted); }
 .native-agent-card { display:flex; justify-content:space-between; gap:20px; align-items:center; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
 .native-agent-card h2 { margin:0 0 5px; font-family:var(--display); font-size:24px; }

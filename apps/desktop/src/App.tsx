@@ -5,12 +5,12 @@ import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
 import { loadLibrary, saveLibraryItem } from "./library.js";
-import { loadPublisher, savePublisher } from "./follows.js";
+import { addPublisher, loadPublishers } from "./follows.js";
 import { fetchChapter, useNativeCatalog } from "./catalog.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { syncPurchaseIndex } from "./purchase-index.js";
 import { hasMarket, marketAddress, marketDeploymentBlock, sei } from "./wallet.js";
-import { formatEther, type Hex } from "viem";
+import { formatEther, type Address, type Hex } from "viem";
 import { usePublicClient } from "wagmi";
 import { WalletPage } from "./WalletPage.js";
 import { NativeLoading } from "./NativeLoading.js";
@@ -54,8 +54,9 @@ export function App() {
   const [publisherInput, setPublisherInput] = useState("");
   const [openChapter, setOpenChapter] = useState<Hex | null>(null);
   const [library, setLibrary] = useState(loadLibrary);
-  const [publisherAddress, setPublisherAddress] = useState<`0x${string}` | undefined>(() => loadPublisher());
-  const [editingPublisher, setEditingPublisher] = useState(() => !loadPublisher());
+  const [publishers, setPublishers] = useState<Address[]>(() => loadPublishers());
+  const [publisherAddress, setPublisherAddress] = useState<Address | undefined>(() => loadPublishers()[0]);
+  const [addingPublisher, setAddingPublisher] = useState(() => loadPublishers().length === 0);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
@@ -350,7 +351,20 @@ export function App() {
                     <span />
                   </div>
                 </div>
-                {!publisherAddress || editingPublisher ? (
+                {publishers.length > 0 ? (
+                  <div className="native-publishers" aria-label="Followed publishers">
+                    {publishers.map((address) => (
+                      <button
+                        key={address}
+                        className={`native-publisher-chip ${address === publisherAddress ? "active" : ""}`}
+                        onClick={() => setPublisherAddress(address)}
+                      >
+                        {address.slice(0, 6)}…{address.slice(-4)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {!publisherAddress || addingPublisher ? (
                   <div className="native-open">
                     <div>
                       <p className="native-kicker">Follow a publisher</p>
@@ -359,16 +373,17 @@ export function App() {
                     <div className="native-open-row">
                       <input value={publisherInput} onChange={(event) => setPublisherInput(event.target.value)} placeholder="0x…" />
                       <button disabled={!/^0x[0-9a-fA-F]{40}$/.test(publisherInput.trim())} onClick={() => {
-                        const address = publisherInput.trim() as `0x${string}`;
-                        savePublisher(address);
-                        setPublisherAddress(address);
+                        const address = publisherInput.trim() as Address;
+                        const next = addPublisher(address);
+                        setPublishers(next);
+                        setPublisherAddress(address.toLowerCase() as Address);
                         setPublisherInput("");
-                        setEditingPublisher(false);
+                        setAddingPublisher(false);
                       }}>Follow</button>
                     </div>
                   </div>
                 ) : null}
-                <div className="native-section-head"><h2>{publisherAddress ? "Publisher catalog" : "On this device"}</h2><div className="native-actions"><button onClick={() => setLibrary(loadLibrary())}>Refresh</button>{publisherAddress && !editingPublisher ? <button onClick={() => setEditingPublisher(true)}>Change publisher</button> : null}</div></div>
+                <div className="native-section-head"><h2>{publisherAddress ? "Publisher catalog" : "On this device"}</h2><div className="native-actions">{publishers.length > 0 && !addingPublisher ? <button onClick={() => setAddingPublisher(true)}>Add publisher</button> : null}<button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div></div>
                 {catalog.isLoading ? <NativeLoading compact label="Reading the publisher…" /> : null}
                 {catalog.error ? <p className="native-error">Could not load this publisher.</p> : null}
                 {catalog.data && catalog.data.length > 0 ? (
