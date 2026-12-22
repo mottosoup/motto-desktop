@@ -8,7 +8,7 @@ Tauri 2 native client for the Motto V1 reader, publisher, and public-agent surfa
 pnpm --filter @motto/desktop tauri dev
 ```
 
-The app starts its bundled Tor sidecar on `127.0.0.1:19050`. The testnet default Arweave gateway is `https://motto.mottosoup.com/arweave`; override it in Settings or with `VITE_ARWEAVE_GATEWAY`.
+The app starts its bundled Tor sidecar on `127.0.0.1:19050`. The default Arweave gateway is `https://arweave.net`; override it in Settings or with `VITE_ARWEAVE_GATEWAY`.
 
 ## Current capabilities
 

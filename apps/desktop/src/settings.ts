@@ -5,7 +5,7 @@ export type DesktopSettings = {
   contract: string;
 };
 
-const defaultGateway = import.meta.env.VITE_ARWEAVE_GATEWAY ?? "https://motto.mottosoup.com/arweave";
+const defaultGateway = import.meta.env.VITE_ARWEAVE_GATEWAY ?? "https://arweave.net";
 
 export const defaultSettings: DesktopSettings = {
   proxy: "socks5h://127.0.0.1:19050",
