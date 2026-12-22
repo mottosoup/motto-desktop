@@ -84,6 +84,14 @@ struct ReleaseAsset {
     size: u64,
 }
 
+struct ResolvedRelease {
+    tag_name: String,
+    html_url: String,
+    body: String,
+    manifest_url: String,
+    signature_url: String,
+}
+
 fn verify_manifest(bytes: &[u8], signature: &str, public_key: &str) -> Result<(), UpdateError> {
     let key_bytes = STANDARD
         .decode(public_key)
@@ -111,13 +119,23 @@ fn asset<'a>(release: &'a Release, name: &str) -> Result<&'a ReleaseAsset, Updat
         .ok_or_else(|| UpdateError::Http(format!("missing release asset {name}")))
 }
 
-pub async fn check_for_update(
-    tor: &TorClient,
-    repository: &str,
-    current_version: &str,
-    platform: &str,
-    release_key: &str,
-) -> Result<UpdateInfo, UpdateError> {
+fn release_tag_from_url(url: &str) -> Option<String> {
+    let parsed = reqwest::Url::parse(url).ok()?;
+    if parsed.host_str() != Some("github.com") {
+        return None;
+    }
+    let marker = "/releases/tag/";
+    let path = parsed.path().trim_end_matches('/');
+    let index = path.find(marker)?;
+    let tag = &path[index + marker.len()..];
+    if tag.is_empty() || tag.contains('/') {
+        None
+    } else {
+        Some(tag.to_owned())
+    }
+}
+
+async fn api_release(tor: &TorClient, repository: &str) -> Result<ResolvedRelease, UpdateError> {
     let url = format!("https://api.github.com/repos/{repository}/releases/latest");
     let release: Release = tor
         .get_json(&url)
@@ -126,20 +144,54 @@ pub async fn check_for_update(
         .and_then(|value| {
             serde_json::from_value(value).map_err(|error| UpdateError::Json(error.to_string()))
         })?;
-
     let manifest_asset = asset(&release, MANIFEST_NAME)?;
     let signature_asset = asset(&release, SIGNATURE_NAME)?;
     if manifest_asset.size > MAX_MANIFEST || signature_asset.size > MAX_MANIFEST {
         return Err(UpdateError::Http("manifest too large".into()));
     }
-    let manifest_bytes = tor
-        .get_bytes(&manifest_asset.browser_download_url, MAX_MANIFEST)
-        .await?;
-    let signature = String::from_utf8(
-        tor.get_bytes(&signature_asset.browser_download_url, MAX_MANIFEST)
-            .await?,
-    )
-    .map_err(|_| UpdateError::Signature)?;
+    let manifest_url = manifest_asset.browser_download_url.clone();
+    let signature_url = signature_asset.browser_download_url.clone();
+    Ok(ResolvedRelease {
+        tag_name: release.tag_name,
+        html_url: release.html_url,
+        body: release.body.unwrap_or_default(),
+        manifest_url,
+        signature_url,
+    })
+}
+
+async fn web_release(tor: &TorClient, repository: &str) -> Result<ResolvedRelease, UpdateError> {
+    let latest = format!("https://github.com/{repository}/releases/latest");
+    let html_url = tor.resolve_url(&latest).await?;
+    let tag_name = release_tag_from_url(&html_url)
+        .ok_or_else(|| UpdateError::Http("latest release tag missing".into()))?;
+    let manifest_url =
+        format!("https://github.com/{repository}/releases/download/{tag_name}/{MANIFEST_NAME}");
+    let signature_url =
+        format!("https://github.com/{repository}/releases/download/{tag_name}/{SIGNATURE_NAME}");
+    Ok(ResolvedRelease {
+        tag_name,
+        html_url,
+        body: String::new(),
+        manifest_url,
+        signature_url,
+    })
+}
+
+pub async fn check_for_update(
+    tor: &TorClient,
+    repository: &str,
+    current_version: &str,
+    platform: &str,
+    release_key: &str,
+) -> Result<UpdateInfo, UpdateError> {
+    let release = match api_release(tor, repository).await {
+        Ok(release) => release,
+        Err(_) => web_release(tor, repository).await?,
+    };
+    let manifest_bytes = tor.get_bytes(&release.manifest_url, MAX_MANIFEST).await?;
+    let signature = String::from_utf8(tor.get_bytes(&release.signature_url, MAX_MANIFEST).await?)
+        .map_err(|_| UpdateError::Signature)?;
     verify_manifest(&manifest_bytes, &signature, release_key)?;
     let manifest: UpdateManifest = serde_json::from_slice(&manifest_bytes)
         .map_err(|error| UpdateError::Json(error.to_string()))?;
@@ -168,7 +220,7 @@ pub async fn check_for_update(
         version: manifest.version,
         min_supported: min.to_string(),
         notes: if manifest.notes.trim().is_empty() {
-            release.body.unwrap_or_default()
+            release.body
         } else {
             manifest.notes
         },
@@ -228,6 +280,27 @@ mod tests {
 #[cfg(test)]
 mod pinned_tests {
     use super::verify_manifest;
+
+    #[test]
+    fn derives_release_tag_from_web_redirect() {
+        use super::release_tag_from_url;
+        assert_eq!(
+            release_tag_from_url("https://github.com/mottosoup/motto-desktop/releases/tag/v0.1.3")
+                .as_deref(),
+            Some("v0.1.3")
+        );
+        assert_eq!(
+            release_tag_from_url("https://github.com/mottosoup/motto-desktop/releases/tag/v0.1.3/")
+                .as_deref(),
+            Some("v0.1.3")
+        );
+        assert_eq!(
+            release_tag_from_url(
+                "https://api.github.com/repos/mottosoup/motto-desktop/releases/latest"
+            ),
+            None
+        );
+    }
 
     #[test]
     fn pinned_release_key_verifies_release_manifest() {

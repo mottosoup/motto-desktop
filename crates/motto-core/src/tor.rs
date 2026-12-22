@@ -139,6 +139,20 @@ impl TorClient {
         Ok(bytes.to_vec())
     }
 
+    pub async fn resolve_url(&self, url: &str) -> Result<String, TorError> {
+        let response = self
+            .client
+            .get(url)
+            .send()
+            .await
+            .map_err(|error| TorError::Request(error.to_string()))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(TorError::Status(status.as_u16()));
+        }
+        Ok(response.url().to_string())
+    }
+
     pub async fn get_text(&self, url: &str) -> Result<String, TorError> {
         let response = self
             .client
