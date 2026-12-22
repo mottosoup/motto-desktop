@@ -412,10 +412,10 @@ describe("purchase log index", () => {
     });
     const data = encodeAbiParameters(
       [{ type: "bytes" }, { type: "uint256" }],
-      [new Uint8Array([1, 2, 3]), 100n],
+      ["0x010203", 100n],
     );
     return {
-      topics,
+      topics: topics as RawPurchaseLog["topics"],
       data,
       blockNumber: `0x${(input.blockNumber ?? 1n).toString(16)}`,
       transactionHash: `0x${"ab".repeat(32)}`,
