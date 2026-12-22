@@ -12,7 +12,7 @@ Motto is a non-custodial comics marketplace built on Sei and Arweave:
 
 ## Deployments
 
-A Sei testnet deployment exists at `0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999` (chain `1328`). The testnet Reader PWA is hosted at https://motto.mottosoup.com/. A signed public release is available at https://github.com/mottosoup/motto-desktop/releases/tag/v0.1.3.
+A Sei testnet deployment exists at `0xbf34d40781928DE9f92AcCB6171Fd1B6E04bb999` (chain `1328`). The testnet Reader PWA is hosted at https://motto.mottosoup.com/. A signed public release is available at https://github.com/mottosoup/motto-desktop/releases/tag/v0.1.4.
 
 ## Repository
 
