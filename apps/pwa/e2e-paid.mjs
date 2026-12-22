@@ -319,7 +319,29 @@ try {
   await pub.waitForTransactionReceipt({ hash: fulfill });
   await page.locator(".reader-panel img").waitFor({ timeout: 30_000 });
   await page.screenshot({ path: "/tmp/motto-pwa-rewrap.png", fullPage: true });
-  console.log(JSON.stringify({ chapterId: manifest.chapterId, contract, screenshot: "/tmp/motto-pwa-rewrap.png" }));
+
+  await page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("motto");
+      request.onsuccess = () => resolve(undefined);
+      request.onerror = () => reject(request.error);
+    });
+  });
+  await page.goto(`http://localhost:${pwaPort}/profile`, { waitUntil: "domcontentloaded" });
+  await page.locator(".wallet-chip").first().click();
+  await page.waitForFunction(() => Boolean(document.querySelector(".wallet-chip")?.textContent?.includes("…")));
+  await page.getByRole("button", { name: /Restore purchases/ }).click();
+  await page.getByText(/Restored 1 purchase/).waitFor({ timeout: 60_000 });
+  await page.goto(`http://localhost:${pwaPort}/library`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "The Paid Chapter" }).waitFor({ timeout: 15_000 });
+  await page.screenshot({ path: "/tmp/motto-pwa-restore.png", fullPage: true });
+  console.log(JSON.stringify({
+    chapterId: manifest.chapterId,
+    contract,
+    rewrapScreenshot: "/tmp/motto-pwa-rewrap.png",
+    restoreScreenshot: "/tmp/motto-pwa-restore.png",
+  }));
   await browser.close();
 } finally {
   pwa?.kill("SIGTERM");

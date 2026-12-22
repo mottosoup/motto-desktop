@@ -27,7 +27,15 @@ import {
   type PaidManifestPayload,
 } from "../src/index.js";
 import { base64UrlEncode, concatBytes, randomBytes } from "../src/encoding.js";
-import { hexToBytes, keccak256, stringToHex, type Hex } from "viem";
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  hexToBytes,
+  keccak256,
+  stringToHex,
+  type Address,
+  type Hex,
+} from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { agentDescriptorHash, signAgentDescriptor, verifyAgentDescriptor } from "../src/agent.js";
 
@@ -369,5 +377,112 @@ describe("USD display", () => {
     expect(formatUsd(0.03)).toBe("$0.03");
     expect(formatUsd(0.000003)).toBe("$0.000003");
     expect(formatUsd(Number.NaN)).toBe("—");
+  });
+});
+
+
+import {
+  mottoMarketAbi,
+  purchaseLogBatches,
+  purchaseLogFilter,
+  purchaseLogRanges,
+  purchasedTopic,
+  scanPurchasedLogs,
+  syncPurchaseLogs,
+  type RawPurchaseLog,
+} from "../src/index.js";
+
+describe("purchase log index", () => {
+  const buyer = account.address;
+  const other = "0x00000000000000000000000000000000000000aa" as const;
+
+  function rawLog(input: {
+    chapterId?: Hex;
+    buyer?: Address;
+    blockNumber?: bigint;
+    logIndex?: number;
+  } = {}): RawPurchaseLog {
+    const topics = encodeEventTopics({
+      abi: mottoMarketAbi,
+      eventName: "Purchased",
+      args: {
+        chapterId: input.chapterId ?? chapterId,
+        buyer: input.buyer ?? buyer,
+      },
+    });
+    const data = encodeAbiParameters(
+      [{ type: "bytes" }, { type: "uint256" }],
+      [new Uint8Array([1, 2, 3]), 100n],
+    );
+    return {
+      topics,
+      data,
+      blockNumber: `0x${(input.blockNumber ?? 1n).toString(16)}`,
+      transactionHash: `0x${"ab".repeat(32)}`,
+      logIndex: `0x${(input.logIndex ?? 0).toString(16)}`,
+    };
+  }
+
+  it("chunks ranges and batches them", () => {
+    expect(purchaseLogRanges(0n, 4500n)).toEqual([
+      { fromBlock: 0n, toBlock: 1999n },
+      { fromBlock: 2000n, toBlock: 3999n },
+      { fromBlock: 4000n, toBlock: 4500n },
+    ]);
+    expect(purchaseLogRanges(10n, 9n)).toEqual([]);
+    const batches = purchaseLogBatches(0n, 500_000n);
+    expect(batches.length).toBe(3);
+    expect(batches.map((batch) => batch.length)).toEqual([100, 100, 51]);
+    expect(purchaseLogFilter(purchaseLogRanges(0n, 1n)[0]!, contract, buyer)).toMatchObject({
+      fromBlock: "0x0",
+      toBlock: "0x1",
+      address: contract,
+      topics: [purchasedTopic, null, expect.any(String)],
+    });
+  });
+
+  it("decodes only buyer-filtered purchase events", async () => {
+    const found: string[] = [];
+    for await (const batch of scanPurchasedLogs({
+      contract,
+      buyer,
+      fromBlock: 0n,
+      toBlock: 4000n,
+      getLogs: async (ranges) => ranges.map((range) => (
+        range.fromBlock <= 300n && 300n <= range.toBlock
+          ? [rawLog({ blockNumber: 300n }), rawLog({ buyer: other, blockNumber: 301n })]
+          : []
+      )),
+    })) {
+      found.push(...batch.purchases.map((purchase) => purchase.chapterId));
+    }
+    expect(found).toEqual([chapterId]);
+  });
+
+  it("resumes from the saved cursor and keeps earlier entitlements", async () => {
+    const nextChapter = keccak256(stringToHex("chapter-2"));
+    const batches: Array<Array<{ fromBlock: bigint; toBlock: bigint }>> = [];
+    let saved: { scannedTo: string; chapterIds: string[] } | undefined;
+    const ids = await syncPurchaseLogs({
+      contract,
+      buyer,
+      startBlock: 0n,
+      latest: 4300n,
+      stored: { scannedTo: "4000", chapterIds: [chapterId] },
+      getLogs: async (ranges) => {
+        batches.push(ranges);
+        return ranges.map((range) => (
+          range.fromBlock <= 4200n && 4200n <= range.toBlock
+            ? [rawLog({ chapterId: nextChapter, blockNumber: 4200n })]
+            : []
+        ));
+      },
+      onUpdate: (index) => {
+        saved = index;
+      },
+    });
+    expect(batches).toEqual([[{ fromBlock: 3937n, toBlock: 4300n }]]);
+    expect(ids).toEqual([chapterId, nextChapter]);
+    expect(saved).toEqual({ scannedTo: "4300", chapterIds: [chapterId, nextChapter] });
   });
 });

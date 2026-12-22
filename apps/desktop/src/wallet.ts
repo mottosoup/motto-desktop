@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { createConfig } from "wagmi";
 import { custom, defineChain, type Address } from "viem";
 import { loadSettings } from "./settings.js";
-import { SEI_MAINNET, SEI_TESTNET } from "@motto/protocol";
+import { SEI_MAINNET, SEI_TESTNET, knownMarketDeploymentBlock } from "@motto/protocol";
 
 const mainnet = defineChain({
   id: 1329,
@@ -29,6 +29,13 @@ export const marketAddress =
 export const hasMarket = Boolean(
   marketAddress && marketAddress !== "0x0000000000000000000000000000000000000000",
 );
+
+const configuredMarketBlock = import.meta.env.VITE_MOTTO_MARKET_BLOCK as string | undefined;
+export const marketDeploymentBlock = configuredMarketBlock
+  ? BigInt(configuredMarketBlock)
+  : marketAddress
+    ? knownMarketDeploymentBlock(sei.id, marketAddress)
+    : 0n;
 
 export const torTransport = custom({
   async request({ method, params }) {

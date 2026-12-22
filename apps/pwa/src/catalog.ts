@@ -35,14 +35,67 @@ type OnChainChapter = {
   exists: boolean;
 };
 
+type ReaderClient = NonNullable<ReturnType<typeof usePublicClient>>;
+
+const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> =>
+  Promise.race([
+    promise,
+    new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), ms)),
+  ]);
+
+async function loadChapter(
+  publicClient: ReaderClient,
+  id: Hex,
+  chapter: OnChainChapter,
+): Promise<CatalogChapter | undefined> {
+  const market = marketAddress;
+  if (!market || !hasMarket) return undefined;
+  try {
+    const raw = await withTimeout(fetchJson(arweaveIdFromBytes32(chapter.manifestTxId)), 5000);
+    if (!raw) return undefined;
+    const manifest = parseManifest(raw);
+    if (manifest.chapterId !== id) return undefined;
+    if (manifestHash(manifest) !== chapter.manifestHash) return undefined;
+    if (!(await verifyManifest(manifest))) return undefined;
+    const expected = computeChapterId({
+      chainId: sei.id,
+      contract: market,
+      publisher: chapter.publisher,
+      contentHash: chapter.contentHash,
+      chapterIndex: Number(chapter.chapterIndex),
+    });
+    if (expected !== id) return undefined;
+    return {
+      id,
+      index: Number(chapter.chapterIndex),
+      publisher: chapter.publisher,
+      price: chapter.price,
+      free: chapter.free,
+      publishedAt: Number(chapter.publishedAt),
+      title: manifest.title,
+      manifest,
+    } satisfies CatalogChapter;
+  } catch {
+    return undefined;
+  }
+}
+
+async function readChapter(publicClient: ReaderClient, id: Hex): Promise<OnChainChapter> {
+  return (await publicClient.readContract({
+    address: marketAddress!,
+    abi: mottoMarketAbi,
+    functionName: "getChapter",
+    args: [id],
+  })) as OnChainChapter;
+}
+
 export async function fetchCatalog(
-  publicClient: NonNullable<ReturnType<typeof usePublicClient>>,
+  publicClient: ReaderClient,
   publisher: Address,
 ): Promise<CatalogChapter[]> {
   if (!marketAddress || !hasMarket) throw new Error("Market address missing");
-  const market = marketAddress;
   const ids = (await publicClient.readContract({
-    address: market,
+    address: marketAddress,
     abi: mottoMarketAbi,
     functionName: "getPublisherChapters",
     args: [publisher],
@@ -51,12 +104,7 @@ export async function fetchCatalog(
   const onChain = await Promise.all(
     ids.map(async (id) => {
       try {
-        const chapter = (await publicClient.readContract({
-          address: market,
-          abi: mottoMarketAbi,
-          functionName: "getChapter",
-          args: [id],
-        })) as OnChainChapter;
+        const chapter = await readChapter(publicClient, id);
         return chapter.exists ? { id, chapter } : undefined;
       } catch {
         return undefined;
@@ -79,52 +127,29 @@ export async function fetchCatalog(
     });
   }
 
-  const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> =>
-    Promise.race([
-      promise,
-      new Promise<undefined>((resolve) => window.setTimeout(() => resolve(undefined), ms)),
-    ]);
-
   const chapters = await Promise.all(
     [...byIndex.values()].map(async (candidates) => {
       for (const { id, chapter } of candidates) {
-        try {
-          const raw = await withTimeout(fetchJson(arweaveIdFromBytes32(chapter.manifestTxId)), 3000);
-          if (!raw) continue;
-          const manifest = parseManifest(raw);
-          if (manifest.chapterId !== id) continue;
-          if (manifestHash(manifest) !== chapter.manifestHash) continue;
-          if (!(await verifyManifest(manifest))) continue;
-          const expected = computeChapterId({
-            chainId: sei.id,
-            contract: market,
-            publisher: chapter.publisher,
-            contentHash: chapter.contentHash,
-            chapterIndex: Number(chapter.chapterIndex),
-          });
-          if (expected !== id) continue;
-          return {
-            id,
-            index: Number(chapter.chapterIndex),
-            publisher: chapter.publisher,
-            price: chapter.price,
-            free: chapter.free,
-            publishedAt: Number(chapter.publishedAt),
-            title: manifest.title,
-            manifest,
-          } satisfies CatalogChapter;
-        } catch {
-          continue;
-        }
+        const row = await loadChapter(publicClient, id, chapter);
+        if (row) return row;
       }
       return undefined;
     }),
   );
 
-
   return chapters
     .filter((chapter): chapter is CatalogChapter => chapter !== undefined)
     .sort((a, b) => a.index - b.index);
+}
+
+export async function fetchChapter(
+  publicClient: ReaderClient,
+  id: Hex,
+): Promise<CatalogChapter | undefined> {
+  if (!marketAddress || !hasMarket) throw new Error("Market address missing");
+  const chapter = await readChapter(publicClient, id);
+  if (!chapter.exists) return undefined;
+  return loadChapter(publicClient, id, chapter);
 }
 
 export function usePublisherCatalog(publisher?: Address) {
@@ -145,7 +170,7 @@ export type ChapterRevisions = {
 };
 
 export async function fetchChapterRevisions(
-  publicClient: NonNullable<ReturnType<typeof usePublicClient>>,
+  publicClient: ReaderClient,
   publisher: Address,
   chapterIndex: number,
 ): Promise<ChapterRevisions> {
@@ -160,12 +185,7 @@ export async function fetchChapterRevisions(
   const chapters = await Promise.all(
     ids.map(async (id) => {
       try {
-        const chapter = (await publicClient.readContract({
-          address: market,
-          abi: mottoMarketAbi,
-          functionName: "getChapter",
-          args: [id],
-        })) as OnChainChapter;
+        const chapter = await readChapter(publicClient, id);
         return chapter.exists && Number(chapter.chapterIndex) === chapterIndex
           ? { id, publishedAt: Number(chapter.publishedAt) }
           : undefined;

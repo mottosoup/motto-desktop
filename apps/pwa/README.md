@@ -25,6 +25,7 @@ Required environment:
 - Free chapters are readable without a wallet
 - Paid chapters require an external wallet and agent key release
 - Publishers are followed directly by link or address
+- Restore paid purchases from the connected wallet's Purchased events on Sei
 - Local library, downloads, and HPKE private keys are stored in the browser
 
 ## Browser E2E

@@ -5,11 +5,12 @@ import { mottoMarketAbi } from "@motto/protocol";
 import { Icon } from "../components/Icon.js";
 import { WalletButton } from "../components/WalletButton.js";
 import { ActionOverlay } from "../components/ActionOverlay.js";
-import { fetchCatalog } from "../catalog.js";
-import { hasMarket, marketAddress, sei } from "../config.js";
+import { fetchChapter } from "../catalog.js";
+import { hasMarket, marketAddress, marketDeploymentBlock, sei } from "../config.js";
 import { loadLibrary, saveLibraryItem } from "../library.js";
 import { loadFollows, unfollowPublisher, type PublisherProfile } from "../publishers.js";
 import { loadKey } from "../keystore.js";
+import { syncPurchaseIndex } from "../purchase-index.js";
 
 export function ProfilePage() {
   const { address } = useAccount();
@@ -30,43 +31,47 @@ export function ProfilePage() {
     setRestoring(true);
     let found = 0;
     let needKey = 0;
+    let skipped = 0;
     try {
-      const publishers = [...new Set([
-        ...follows.map((publisher) => publisher.address),
-        ...loadLibrary().map((item) => item.publisher),
-      ])] as `0x${string}`[];
-      if (publishers.length === 0) {
-        setRestoreStatus("No publishers to search. Follow the publisher or open a known chapter first, then restore again.");
+      setRestoreStatus("Scanning Sei for your purchases…");
+      const ids = await syncPurchaseIndex(publicClient, address, ({ scannedTo, latest, count }) => {
+        const total = latest - marketDeploymentBlock;
+        const percent = total > 0n ? Number(((scannedTo - marketDeploymentBlock) * 100n) / total) : 100;
+        setRestoreStatus(`Scanning Sei for your purchases… ${percent}% (${count} found)`);
+      });
+      if (ids.length === 0) {
+        setRestoreStatus("No purchases found for this wallet.");
         return;
       }
-      setRestoreStatus("Checking your purchases on Sei…");
-      for (const publisher of publishers) {
-        const chapters = await fetchCatalog(publicClient, publisher);
-        for (const chapter of chapters) {
-          const purchase = (await publicClient.readContract({
-            address: marketAddress,
-            abi: mottoMarketAbi,
-            functionName: "getPurchase",
-            args: [chapter.id, address],
-          })) as { released: boolean };
-          if (purchase.released) {
-            const key = await loadKey(chapter.id);
-            if (!key) needKey += 1;
-            saveLibraryItem({
-              chapterId: chapter.id,
-              title: chapter.title,
-              publisher: chapter.publisher,
-              content: chapter.manifest.content,
-              savedAt: Date.now(),
-              needsKey: !key,
-            });
-            found += 1;
-          }
+      setRestoreStatus(`Checking ${ids.length} purchase${ids.length === 1 ? "" : "s"}…`);
+      for (const id of ids) {
+        const chapter = await fetchChapter(publicClient, id);
+        if (!chapter) {
+          skipped += 1;
+          continue;
         }
+        const purchase = (await publicClient.readContract({
+          address: marketAddress,
+          abi: mottoMarketAbi,
+          functionName: "getPurchase",
+          args: [id, address],
+        })) as { released: boolean };
+        if (!purchase.released) continue;
+        const key = await loadKey(id);
+        if (!key) needKey += 1;
+        saveLibraryItem({
+          chapterId: id,
+          title: chapter.title,
+          publisher: chapter.publisher,
+          content: chapter.manifest.content,
+          savedAt: Date.now(),
+          needsKey: !key,
+        });
+        found += 1;
       }
       setRestoreStatus(found > 0
-        ? `Restored ${found} purchase${found === 1 ? "" : "s"}${needKey > 0 ? `; ${needKey} need key recovery` : ""}.`
-        : "No released purchases found for these publishers.");
+        ? `Restored ${found} purchase${found === 1 ? "" : "s"}${needKey > 0 ? `; ${needKey} need key recovery` : ""}${skipped > 0 ? `; ${skipped} could not be loaded` : ""}.`
+        : `No released purchases found${skipped > 0 ? `; ${skipped} could not be loaded` : ""}.`);
     } catch (cause) {
       setRestoreStatus(cause instanceof Error ? cause.message : "Could not restore purchases.");
     } finally {
@@ -117,11 +122,11 @@ export function ProfilePage() {
       <Link className="profile-row" to="/library"><Icon name="book" /><span>Library</span><small>{loadLibrary().length} chapter{loadLibrary().length === 1 ? "" : "s"}</small></Link>
       <Link className="profile-row" to="/downloads"><Icon name="download" /><span>Downloads</span><small>Offline chapters</small></Link>
       <button className="profile-row" disabled={restoring} onClick={() => void restore()}>
-        <Icon name="shield" /><span>{restoring ? "Restoring…" : "Restore purchases"}</span><small>Known publishers</small>
+        <Icon name="shield" /><span>{restoring ? "Restoring…" : "Restore purchases"}</span><small>From Sei</small>
       </button>
       <div className="notice neutral">
         <Icon name="shield" />
-        <span><b>Motto never asks for your seed phrase.</b> Connect the wallet you used to buy. Restore searches publishers you follow and publishers already in your library; it cannot discover a publisher you have never followed or opened.</span>
+        <span><b>Motto never asks for your seed phrase.</b> Connect the wallet you used to buy. Restore finds paid chapters from that wallet's Purchased events on Sei. Reading a restored chapter still needs its key on this device or a successful key rewrap.</span>
       </div>
       {restoreStatus ? <p className="fine">{restoreStatus}</p> : null}
       <p className="fine">The Reader PWA uses ordinary HTTPS. It is not a privacy client.</p>

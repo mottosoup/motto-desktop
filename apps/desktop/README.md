@@ -20,6 +20,7 @@ The app expects a local Tor SOCKS5 proxy. The default is `socks5h://127.0.0.1:90
 - Encrypted local wallet with Sei and Arweave keys
 - Create, unlock, receive, send, and encrypted backup/restore
 - Reader free-chapter viewing and paid-chapter purchase/decrypt flow with the local wallet
+- Restore paid purchases from the local wallet's Purchased events on Sei
 - Publisher: Tor Arweave upload, wallet-signed manifest, Sei publish; optional existing Arweave key import at wallet creation
 - Public Agent status surface
 

@@ -285,6 +285,15 @@ async fn sei_rpc(
 }
 
 #[tauri::command]
+async fn sei_rpc_batch(proxy: String, rpc_url: String, requests: Value) -> Result<Value, String> {
+    let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
+    let rpc = SeiRpc::new(&rpc_url, tor);
+    rpc.call_batch(&requests)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 async fn check_update(proxy: String) -> Result<UpdateInfo, String> {
     let tor = TorClient::new(&proxy).map_err(|error| error.to_string())?;
     motto_core::check_for_update(
@@ -347,6 +356,7 @@ pub fn run() {
             remote_image,
             arweave_post,
             sei_rpc,
+            sei_rpc_batch,
             agent_status,
             agent_process_status,
             start_agent,

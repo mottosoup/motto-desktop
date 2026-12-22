@@ -4,17 +4,21 @@ import { AtlasIcon } from "./AtlasIcon.js";
 import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
 import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
-import { loadLibrary } from "./library.js";
+import { loadLibrary, saveLibraryItem } from "./library.js";
 import { loadPublisher, savePublisher } from "./follows.js";
-import { useNativeCatalog } from "./catalog.js";
+import { fetchChapter, useNativeCatalog } from "./catalog.js";
+import { useNativeWallet } from "./native-wallet.js";
+import { syncPurchaseIndex } from "./purchase-index.js";
+import { hasMarket, marketAddress, marketDeploymentBlock, sei } from "./wallet.js";
 import { formatEther, type Hex } from "viem";
+import { usePublicClient } from "wagmi";
 import { WalletPage } from "./WalletPage.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { coverImage, RemoteImage } from "./images.js";
 import { PublishOverlay } from "./PublishOverlay.js";
 import { usePublishJobs } from "./publish-jobs.js";
 import { useUsdPrices } from "./prices.js";
-import { formatUsd, usdValue } from "@motto/protocol";
+import { formatUsd, mottoMarketAbi, usdValue } from "@motto/protocol";
 
 type Tab = "reader" | "publisher" | "wallet" | "agent" | "library" | "settings";
 type TorStatus = { IsTor: boolean; IP: string };
@@ -56,6 +60,10 @@ export function App() {
   const [updateStatus, setUpdateStatus] = useState("");
   const [updateError, setUpdateError] = useState("");
   const [downloaded, setDownloaded] = useState("");
+  const [restoring, setRestoring] = useState(false);
+  const [restoreStatus, setRestoreStatus] = useState("");
+  const wallet = useNativeWallet();
+  const publicClient = usePublicClient({ chainId: sei.id });
   const { jobs, requestPublisherChapters, lockedQueue } = usePublishJobs();
   const prices = useUsdPrices();
   const activePublish = jobs.find((job) => !["done", "error", "paused"].includes(job.stage));
@@ -185,6 +193,70 @@ export function App() {
     } catch (cause) {
       setUpdateStatus("");
       setUpdateError(cause instanceof Error ? cause.message : String(cause));
+    }
+  }
+
+  async function restorePurchases() {
+    setRestoreStatus("");
+    if (!marketAddress || !hasMarket) {
+      setRestoreStatus("Market address missing.");
+      return;
+    }
+    if (!wallet.address) {
+      setRestoreStatus("Create or restore a wallet first.");
+      return;
+    }
+    if (!publicClient) {
+      setRestoreStatus("Sei RPC unavailable.");
+      return;
+    }
+    const contract = marketAddress;
+    const buyer = wallet.address;
+    setRestoring(true);
+    let found = 0;
+    let skipped = 0;
+    try {
+      setRestoreStatus("Scanning Sei for your purchases…");
+      const ids = await syncPurchaseIndex(publicClient, buyer, ({ scannedTo, latest, count }) => {
+        const total = latest - marketDeploymentBlock;
+        const percent = total > 0n ? Number(((scannedTo - marketDeploymentBlock) * 100n) / total) : 100;
+        setRestoreStatus(`Scanning Sei for your purchases… ${percent}% (${count} found)`);
+      });
+      if (ids.length === 0) {
+        setRestoreStatus("No purchases found for this wallet.");
+        return;
+      }
+      setRestoreStatus(`Checking ${ids.length} purchase${ids.length === 1 ? "" : "s"}…`);
+      for (const id of ids) {
+        const chapter = await fetchChapter(publicClient, id);
+        if (!chapter) {
+          skipped += 1;
+          continue;
+        }
+        const purchase = (await publicClient.readContract({
+          address: contract,
+          abi: mottoMarketAbi,
+          functionName: "getPurchase",
+          args: [id, buyer],
+        })) as { released: boolean };
+        if (!purchase.released) continue;
+        saveLibraryItem({
+          chapterId: id,
+          title: chapter.title,
+          publisher: chapter.publisher,
+          content: chapter.manifest.content,
+          savedAt: Date.now(),
+        });
+        found += 1;
+      }
+      setLibrary(loadLibrary());
+      setRestoreStatus(found > 0
+        ? `Restored ${found} purchase${found === 1 ? "" : "s"}${skipped > 0 ? `; ${skipped} could not be loaded` : ""}.`
+        : `No released purchases found${skipped > 0 ? `; ${skipped} could not be loaded` : ""}.`);
+    } catch (cause) {
+      setRestoreStatus(cause instanceof Error ? cause.message : "Could not restore purchases.");
+    } finally {
+      setRestoring(false);
     }
   }
 
@@ -330,7 +402,14 @@ export function App() {
 
           {tab === "library" ? (
             <section className="native-reader">
-              <div className="native-section-head"><h2>Your chapters</h2><button onClick={() => setLibrary(loadLibrary())}>Refresh</button></div>
+              <div className="native-section-head">
+                <h2>Your chapters</h2>
+                <div className="native-actions">
+                  <button disabled={restoring || !wallet.address} onClick={() => void restorePurchases()}>{restoring ? "Restoring…" : "Restore purchases"}</button>
+                  <button onClick={() => setLibrary(loadLibrary())}>Refresh</button>
+                </div>
+              </div>
+              {restoreStatus ? <p className="native-fine">{restoreStatus}</p> : null}
               {library.length === 0 ? <p className="native-empty">No chapters yet.</p> : (
                 <div className="native-grid">
                   {library.map((item) => (
