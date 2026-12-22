@@ -21,14 +21,13 @@ Required environment:
 ## Scope
 
 - Atlas-based reader shell: followed publishers, publisher catalog, chapter detail, checkout, delivery, library, downloads, profile
-- External wallets only: injected EIP-6963 wallets and optional WalletConnect
-- No wallet creation
-- Free chapters without a wallet
+- External wallets: injected EIP-6963 wallets and optional WalletConnect
+- Wallet keys remain in the external wallet
+- Free chapters are readable without a wallet
 - Paid chapters require an external wallet and agent key release
-- No discovery feed; publishers are followed by link or address
-- No privacy claim; ordinary HTTPS
-- Local library, downloads, and HPKE private keys stored in the browser
-- No Seed & Earn, reader agent, store, tenant, or membership UI
+- Publishers are followed directly by link or address
+- Traffic is ordinary HTTPS
+- Local library, downloads, and HPKE private keys are stored in the browser
 
 The PWA cannot decrypt a paid chapter without the local HPKE key. Rewrap support is in the native client and agent work.
 
