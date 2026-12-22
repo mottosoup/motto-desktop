@@ -93,6 +93,12 @@ jobs:
             args+=("${platform}=${asset}")
           done
           bash scripts/release-manifest.sh "$version" release "Motto ${version}" "${args[@]}"
+      - name: Stage platform binaries
+        run: |
+          set -euo pipefail
+          for directory in artifacts/motto-*; do
+            cp "$directory"/* release/
+          done
       - uses: softprops/action-gh-release@v2
         with:
           files: release/*
