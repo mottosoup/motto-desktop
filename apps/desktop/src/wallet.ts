@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { createConfig } from "wagmi";
 import { custom, defineChain, type Address } from "viem";
-import { loadSettings } from "./settings.js";
+import { loadSettings, networkProxy } from "./settings.js";
 import { SEI_MAINNET, SEI_TESTNET, knownMarketDeploymentBlock } from "@motto/protocol";
 
 const mainnet = defineChain({
@@ -41,7 +41,7 @@ export const torTransport = custom({
   async request({ method, params }) {
     const settings = loadSettings();
     return invoke("sei_rpc", {
-      proxy: settings.proxy,
+      proxy: networkProxy(settings),
       rpcUrl: settings.rpcUrl,
       method,
       params: params ?? [],

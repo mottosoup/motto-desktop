@@ -1,4 +1,5 @@
 export type DesktopSettings = {
+  anonymous: boolean;
   proxy: string;
   rpcUrl: string;
   gateway: string;
@@ -8,6 +9,7 @@ export type DesktopSettings = {
 const defaultGateway = import.meta.env.VITE_ARWEAVE_GATEWAY ?? "https://arweave.net";
 
 export const defaultSettings: DesktopSettings = {
+  anonymous: true,
   proxy: "socks5h://127.0.0.1:19050",
   rpcUrl: "https://evm-rpc-testnet.sei-apis.com",
   gateway: defaultGateway,
@@ -26,6 +28,10 @@ export function loadSettings(): DesktopSettings {
   } catch {
     return defaultSettings;
   }
+}
+
+export function networkProxy(settings: DesktopSettings): string {
+  return settings.anonymous ? settings.proxy : "";
 }
 
 export function saveSettings(settings: DesktopSettings): void {

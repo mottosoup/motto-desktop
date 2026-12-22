@@ -27,6 +27,7 @@ import { saveLibraryItem } from "./library.js";
 import { useNativeWallet } from "./native-wallet.js";
 import { useUsdPrices } from "./prices.js";
 import { addActivity } from "./activity.js";
+import { loadSettings } from "./settings.js";
 import { NativeLoading } from "./NativeLoading.js";
 import { ActionOverlay } from "./ActionOverlay.js";
 
@@ -407,7 +408,7 @@ export function NativeChapter({ chapterId, onBack, onOpenChapter }: { chapterId:
             </div>
           ) : null}
           <p className="fine">
-            Reader traffic and wallet signing stay on this device and use the configured Tor proxy.
+            Reader traffic and wallet signing stay on this device. Reader traffic uses {loadSettings().anonymous ? "the configured Tor proxy" : "a direct connection"}.
           </p>
         </>
       ) : null}

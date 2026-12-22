@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { AtlasIcon } from "./AtlasIcon.js";
 import { NativeChapter } from "./NativeChapter.js";
 import { Publisher } from "./Publisher.js";
-import { loadSettings, saveSettings, type DesktopSettings } from "./settings.js";
+import { loadSettings, networkProxy, saveSettings, type DesktopSettings } from "./settings.js";
 import { loadLibrary, saveLibraryItem } from "./library.js";
 import { addPublisher, loadPublishers } from "./follows.js";
 import { fetchChapter, useNativeCatalog } from "./catalog.js";
@@ -123,14 +123,29 @@ export function App() {
     return () => window.removeEventListener("motto:show-publisher", showPublisher);
   }, []);
 
-  function update(key: keyof DesktopSettings, value: string) {
+  function update(key: Exclude<keyof DesktopSettings, "anonymous">, value: string) {
     const next = { ...settings, [key]: value };
     setSettings(next);
     saveSettings(next);
   }
 
+  function toggleAnonymous() {
+    const next = { ...settings, anonymous: !settings.anonymous };
+    setSettings(next);
+    saveSettings(next);
+    setTor(null);
+    setChain(null);
+    setError("");
+    setStatus(next.anonymous ? "Anonymous mode on. Traffic uses Tor." : "Anonymous mode off. Traffic connects directly.");
+  }
+
   async function checkTor() {
     setError("");
+    if (!settings.anonymous) {
+      setTor(null);
+      setStatus("Anonymous mode is off. Traffic connects directly without Tor.");
+      return;
+    }
     setStatus("Checking Tor…");
     try {
       const value = await invoke<TorStatus>("tor_status", { proxy: settings.proxy });
@@ -148,11 +163,11 @@ export function App() {
     setStatus("Checking Sei…");
     try {
       const value = await invoke<ChainStatus>("chain_status", {
-        proxy: settings.proxy,
+        proxy: networkProxy(settings),
         rpcUrl: settings.rpcUrl,
       });
       setChain(value);
-      setStatus("Sei reachable through Tor");
+      setStatus(settings.anonymous ? "Sei reachable through Tor" : "Sei reachable directly (anonymous mode off)");
     } catch (cause) {
       setChain(null);
       setStatus("");
@@ -163,9 +178,9 @@ export function App() {
   async function checkUpdate() {
     setUpdateError("");
     setDownloaded("");
-    setUpdateStatus("Checking signed GitHub release through Tor…");
+    setUpdateStatus(settings.anonymous ? "Checking signed GitHub release through Tor…" : "Checking signed GitHub release directly…");
     try {
-      const value = await invoke<UpdateInfo>("check_update", { proxy: settings.proxy });
+      const value = await invoke<UpdateInfo>("check_update", { proxy: networkProxy(settings) });
       setUpdateInfo(value);
       setUpdateStatus(
         value.available
@@ -183,10 +198,10 @@ export function App() {
     if (!updateInfo?.asset) return;
     setUpdateError("");
     setDownloaded("");
-    setUpdateStatus("Downloading and verifying through Tor…");
+    setUpdateStatus(settings.anonymous ? "Downloading and verifying through Tor…" : "Downloading and verifying directly…");
     try {
       const path = await invoke<string>("download_release", {
-        proxy: settings.proxy,
+        proxy: networkProxy(settings),
         asset: updateInfo.asset,
       });
       setDownloaded(path);
@@ -267,12 +282,12 @@ export function App() {
     setStatus("Fetching Arweave…");
     try {
       const value = await invoke<string>("arweave_get", {
-        proxy: settings.proxy,
+        proxy: networkProxy(settings),
         gateway: settings.gateway,
         txId,
       });
       setResult(value.slice(0, 4000));
-      setStatus("Arweave response received through Tor");
+      setStatus(settings.anonymous ? "Arweave response received through Tor" : "Arweave response received directly (anonymous mode off)");
     } catch (cause) {
       setStatus("");
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -285,7 +300,7 @@ export function App() {
     agent: { title: "Public agent", copy: "Accept chapters from publishers and release keys when they sell." },
     wallet: { title: "Wallet", copy: "AR pays for publishing. SEI is only for paid chapters." },
     library: { title: "Library", copy: "Entitlements live on Sei. This list is stored on this device." },
-    settings: { title: "Settings", copy: "Tor, updates, Arweave diagnostics, and network configuration." },
+    settings: { title: "Settings", copy: "Connection mode, updates, Arweave diagnostics, and network configuration." },
   };
   const current = titles[tab];
   const recent = library[0];
@@ -320,6 +335,22 @@ export function App() {
           </button>
         ) : null}
         <div className="native-rail-spacer" />
+        <div className="native-mode">
+          <button
+            className="native-mode-toggle"
+            type="button"
+            role="switch"
+            aria-checked={settings.anonymous}
+            onClick={toggleAnonymous}
+          >
+            <span>
+              <strong>Anonymous mode</strong>
+              <small>{settings.anonymous ? "On · Tor" : "Off · direct"}</small>
+            </span>
+            <span className={`native-mode-switch ${settings.anonymous ? "on" : ""}`} aria-hidden="true"><i /></span>
+          </button>
+          {settings.anonymous ? null : <p className="native-mode-warning">Direct connections expose your IP.</p>}
+        </div>
 
       </aside>
 
@@ -460,7 +491,7 @@ export function App() {
                 <button disabled={!agentProcess?.running} onClick={stopAgent}>Stop agent</button>
               </div>
               {error ? <p className="native-error">{error}</p> : null}
-              <p className="native-fine">The agent service is separate. It watches Sei, applies to offers, releases wrapped keys, and handles rewraps through the configured Tor proxy.</p>
+              <p className="native-fine">The agent service is separate and always uses the Tor proxy configured in Settings. It watches Sei, applies to offers, releases wrapped keys, and handles rewraps.</p>
             </section>
           ) : null}
 
@@ -468,7 +499,7 @@ export function App() {
             <section className="native-settings">
               <div className="native-panel">
                 <div className="native-section-head"><h2>Updates</h2><span className="native-chip">Signed</span></div>
-                <p>Update checks and downloads go through Tor. The manifest must be signed by the offline release key; the asset hash is verified before saving.</p>
+                <p>{settings.anonymous ? "Update checks and downloads use Tor." : "Update checks and downloads connect directly."} The manifest must be signed by the offline release key; the asset hash is verified before saving.</p>
                 <div className="native-actions">
                   <button onClick={checkUpdate}>Check</button>
                   {updateInfo?.asset ? <button onClick={downloadUpdate}>Download</button> : null}
@@ -480,15 +511,15 @@ export function App() {
               </div>
 
               <div className="native-panel">
-                <div className="native-section-head"><h2>Tor-only connection</h2><span className={`native-chip ${tor?.IsTor ? "good" : ""}`}>{tor?.IsTor ? "Verified" : "Not verified"}</span></div>
-                <p>All Sei and Arweave traffic uses the proxy below. There is no direct fallback. Keys and signing stay in this app.</p>
+                <div className="native-section-head"><h2>{settings.anonymous ? "Anonymous connection" : "Direct connection"}</h2><span className={`native-chip ${settings.anonymous && tor?.IsTor ? "good" : ""}`}>{settings.anonymous ? (tor?.IsTor ? "Tor verified" : "Tor not verified") : "Not anonymous"}</span></div>
+                <p>{settings.anonymous ? "Sei, Arweave, price, cover, and update traffic uses the SOCKS5 proxy below, with no direct fallback. Keys and signing stay in this app." : "Anonymous mode is off. Sei, Arweave, price, cover, and update traffic connects directly and exposes your IP to those services. Keys and signing stay in this app. The agent service still uses its Tor proxy."}</p>
                 <div className="native-form-grid">
-                  <label>SOCKS5 proxy<input value={settings.proxy} onChange={(event) => update("proxy", event.target.value)} /></label>
+                  <label>SOCKS5 proxy<input value={settings.proxy} disabled={!settings.anonymous} onChange={(event) => update("proxy", event.target.value)} /></label>
                   <label>Sei RPC<input value={settings.rpcUrl} onChange={(event) => update("rpcUrl", event.target.value)} /></label>
                   <label>Arweave gateway<input value={settings.gateway} onChange={(event) => update("gateway", event.target.value)} /></label>
                   <label>MottoMarket<input value={settings.contract} onChange={(event) => update("contract", event.target.value)} /></label>
                 </div>
-                <div className="native-actions"><button onClick={checkTor}>Check Tor</button><button onClick={checkChain}>Check Sei</button></div>
+                <div className="native-actions">{settings.anonymous ? <button onClick={checkTor}>Check Tor</button> : null}<button onClick={checkChain}>Check Sei</button></div>
                 {status ? <p className="native-status">{status}</p> : null}
                 {error ? <p className="native-error">{error}</p> : null}
                 {chain ? <p className="native-fine">Chain {chain.chain_id} · block {chain.block_number}</p> : null}

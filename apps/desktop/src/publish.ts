@@ -2,7 +2,7 @@ import Arweave, { type JWKInterface } from "arweave";
 import { invoke } from "@tauri-apps/api/core";
 import { base64UrlDecode } from "@motto/protocol";
 import { bytesToHex, type Hex } from "viem";
-import { loadSettings } from "./settings.js";
+import { loadSettings, networkProxy } from "./settings.js";
 
 export function createArweave(gateway: string): Arweave {
   const url = new URL(gateway);
@@ -20,7 +20,7 @@ export async function arweaveAddress(jwk: JWKInterface, gateway: string): Promis
 async function priceFor(length: number): Promise<string> {
   const settings = loadSettings();
   return invoke<string>("arweave_price", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     gateway: settings.gateway,
     bytes: length,
   });
@@ -33,7 +33,7 @@ export async function quoteArweave(lengths: number[]): Promise<bigint[]> {
 async function transactionParams(length: number): Promise<{ last_tx: string; reward: string }> {
   const settings = loadSettings();
   const [last_tx, reward] = await Promise.all([
-    invoke<string>("arweave_anchor", { proxy: settings.proxy, gateway: settings.gateway }),
+    invoke<string>("arweave_anchor", { proxy: networkProxy(settings), gateway: settings.gateway }),
     priceFor(length),
   ]);
   return { last_tx: last_tx.trim(), reward: reward.trim() };
@@ -46,7 +46,7 @@ export async function uploadData(jwk: JWKInterface, data: string | Uint8Array): 
   const transaction = await arweave.createTransaction({ data, ...(await transactionParams(length)) });
   await arweave.transactions.sign(transaction, jwk);
   await invoke<string>("arweave_post", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     gateway: settings.gateway,
     body: JSON.stringify(transaction.toJSON()),
   });
@@ -67,7 +67,7 @@ export async function sendArweave(
   });
   await arweave.transactions.sign(transaction, jwk);
   await invoke<string>("arweave_post", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     gateway: settings.gateway,
     body: JSON.stringify(transaction.toJSON()),
   });

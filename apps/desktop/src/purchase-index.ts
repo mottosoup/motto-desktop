@@ -7,7 +7,7 @@ import {
   type RawPurchaseLog,
   type StoredPurchaseIndex,
 } from "@motto/protocol";
-import { loadSettings } from "./settings.js";
+import { loadSettings, networkProxy } from "./settings.js";
 import { hasMarket, marketAddress, marketDeploymentBlock, sei } from "./wallet.js";
 
 const INDEX_PREFIX = "motto.desktop.purchase-index.v1";
@@ -52,7 +52,7 @@ async function fetchLogsBatch(
     params: [purchaseLogFilter(range, contract, buyer)],
   }));
   const response = await invoke<BatchEntry[]>("sei_rpc_batch", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     rpcUrl: settings.rpcUrl,
     requests,
   });

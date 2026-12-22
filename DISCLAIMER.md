@@ -42,7 +42,7 @@ Agent availability is not guaranteed. “SLA” estimates are predictions from p
 
 The Reader PWA is explicitly non-private. Its IP is visible to Sei RPCs, Arweave gateways, wallet providers, and any proxy.
 
-The native client can route Sei and Arweave traffic through Tor, but Tor is not anonymity. The ISP can see Tor usage and may attempt timing correlation. Wallet addresses, purchases, amounts, timing, chapter IDs, agent addresses, and on-chain links are public. Wallet providers, RPC providers, and gateways may see IP addresses or metadata outside the project’s control.
+The native client defaults to anonymous mode, which routes Sei and Arweave traffic through Tor, but Tor is not anonymity. With anonymous mode off, it connects directly and the contacted services see the user’s IP address. The ISP can see Tor usage and may attempt timing correlation. Wallet addresses, purchases, amounts, timing, chapter IDs, agent addresses, and on-chain links are public. Wallet providers, RPC providers, and gateways may see IP addresses or metadata outside the project’s control.
 
 No contributor guarantees anonymity, pseudonymity, unlinkability, confidentiality of metadata, or freedom from surveillance.
 

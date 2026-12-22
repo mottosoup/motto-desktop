@@ -5,8 +5,6 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum TorError {
-    #[error("proxy is required")]
-    MissingProxy,
     #[error("http client: {0}")]
     Client(String),
     #[error("request: {0}")]
@@ -35,13 +33,14 @@ pub struct TorClient {
 
 impl TorClient {
     pub fn new(proxy: &str) -> Result<Self, TorError> {
-        if proxy.trim().is_empty() {
-            return Err(TorError::MissingProxy);
-        }
-        let client = Client::builder()
-            .proxy(Proxy::all(proxy).map_err(|error| TorError::Client(error.to_string()))?)
+        let mut builder = Client::builder()
             .timeout(Duration::from_secs(45))
-            .redirect(reqwest::redirect::Policy::limited(5))
+            .redirect(reqwest::redirect::Policy::limited(5));
+        if !proxy.trim().is_empty() {
+            builder = builder
+                .proxy(Proxy::all(proxy).map_err(|error| TorError::Client(error.to_string()))?);
+        }
+        let client = builder
             .build()
             .map_err(|error| TorError::Client(error.to_string()))?;
         Ok(Self {
@@ -176,8 +175,8 @@ mod tests {
     use super::TorClient;
 
     #[test]
-    fn empty_proxy_is_rejected() {
-        assert!(TorClient::new("").is_err());
-        assert!(TorClient::new("   ").is_err());
+    fn empty_proxy_uses_direct_connection() {
+        assert!(TorClient::new("").is_ok());
+        assert!(TorClient::new("   ").is_ok());
     }
 }

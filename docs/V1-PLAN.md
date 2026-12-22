@@ -7,7 +7,7 @@ Status: implementation plan for review. Updated after wallet, agent, free-chapte
 1. Reader PWA only; normal browser; HTTPS to Sei and Arweave; explicitly non-private.
 2. Native desktop reader/publisher only; no native mobile.
 3. The PWA uses external wallets through WalletConnect. The native app uses an encrypted local wallet for Sei and Arweave; Motto never receives the keys.
-4. All native network traffic goes through Tor. V1 auto-updates from signed public GitHub releases through Tor, with manual fallback.
+4. All native app traffic defaults to anonymous mode over Tor. A sidebar toggle can disable anonymous mode and connect directly. V1 auto-updates from signed public GitHub releases with manual fallback.
 5. Publisher can go offline after publish.
 6. The publisher app selects agents automatically. The publisher sets no agent, capacity, or SLA slider.
 7. The only extra publisher choice is a toggle: also act as a public agent for other publishers.
@@ -56,8 +56,9 @@ If any of these is rejected, the plan changes before code.
 - Reader and publisher roles in one app.
 - PWA: WalletConnect or a wallet app deep link.
 - Native: encrypted local wallet; keys decrypt only while unlocked.
-- All native app-originated network traffic uses Tor: Sei RPC, Arweave gateways, signing broadcasts, and update checks/downloads.
-- No direct fallback, no system DNS, no clearnet RPC.
+- Anonymous mode (default) routes native app traffic through Tor: Sei RPC, Arweave gateways, signing broadcasts, prices, covers, and update checks/downloads.
+- Turning anonymous mode off uses direct connections and shows a warning. No silent clearnet fallback.
+- The agent service remains Tor-only.
 - No inbound clearnet listener.
 - Signed auto-update from the public GitHub repository, with user approval before install.
 - No native mobile.
@@ -67,7 +68,7 @@ If any of these is rejected, the plan changes before code.
 
 Native privacy is qualified:
 
-> Native Motto traffic uses Tor. The PWA uses ordinary HTTPS; WalletConnect traffic is controlled by the wallet provider.
+> Native Motto traffic uses Tor in anonymous mode (the default). With anonymous mode off, native traffic connects directly and exposes the user's IP. The PWA uses ordinary HTTPS; WalletConnect traffic is controlled by the wallet provider.
 
 There is no seed generation, no seed storage, and no wallet recovery by Motto.
 
@@ -80,7 +81,7 @@ V1 supports EOA secp256k1 wallets only. Smart-contract wallets and EIP-1271 sign
 ```text
 Reader PWA ──HTTPS──┐
                     ├── Sei (settlement, entitlements, key release)
-Reader native ──Tor──┤
+Reader native ──Tor/direct──┤
                     └── Arweave (manifest, content, covers)
 
 Publisher native ──Tor── Sei + Arweave
@@ -726,7 +727,7 @@ Real SLA requires a bond and slashing in a later trust system.
 6. App seals key grants to selected agents.
 7. App builds and signs the chapter manifest.
 8. Uploads manifest to Arweave.
-9. Calls `publishPaidChapter` or `publishFreeChapter` on Sei through Tor.
+9. Calls `publishPaidChapter` or `publishFreeChapter` on Sei through the selected connection mode.
 10. Verifies event and manifest binding.
 11. Goes offline.
 
@@ -765,20 +766,20 @@ If buyer loses local HPKE key:
 
 Finality: finalized block if available, otherwise 5 confirmations.
 
-## 12. Tor-only harness
+## 12. Connection mode harness
 
 - Tor daemon or Arti.
-- SOCKS5 remote DNS.
+- SOCKS5 remote DNS in anonymous mode.
 - Agent/self-host infrastructure: OS egress firewall.
-- Desktop client: in-app proxy enforcement, no direct sockets, no direct DNS; no OS-firewall claim.
-- No direct fallback.
-- Sei and Arweave clients proxied through Tor.
-- Update checks and downloads use Tor only.
+- Desktop client: anonymous mode enforces the in-app proxy, with no direct sockets, no direct DNS, and no OS-firewall claim.
+- No silent direct fallback. Turning anonymous mode off in the sidebar selects direct connections and warns that the user's IP is exposed.
+- Sei, Arweave, price, cover, and update clients use the proxy in anonymous mode.
+- Agent service remains Tor-only.
 - No Iroh/P2P runtime.
 - No telemetry.
-- Fail closed.
+- Fail closed in anonymous mode.
 - Stream isolation.
-- DNS-leak and traffic-leak tests.
+- DNS-leak and traffic-leak tests for anonymous mode.
 
 Operational:
 
@@ -793,7 +794,7 @@ The public implementation repository is `mottosoup/motto-desktop`. The contract,
 
 V1 auto-update:
 
-1. Native app checks the latest GitHub release through Tor:
+1. Native app checks the latest GitHub release through the selected connection mode:
    `GET https://api.github.com/repos/mottosoup/motto-desktop/releases/latest`
 2. The release contains a signed update manifest, for example `update.json` plus `update.sig`, or a manifest with an embedded Ed25519 signature.
 3. The app verifies the manifest signature with the release public key compiled into the client.
@@ -810,7 +811,7 @@ V1 auto-update:
 5. The app enforces monotonic versioning and refuses downgrades.
 6. The user is shown the new version, notes, and size.
 7. The user approves the download.
-8. The app downloads the asset through Tor, verifies size and SHA-256, then asks the user to install.
+8. The app downloads the asset through the selected connection mode, verifies size and SHA-256, then asks the user to install.
 9. Installation is never silent.
 
 Platform handling:
@@ -826,9 +827,9 @@ Security requirements:
 - The release key is separate from the GitHub account and stored offline.
 - The app pins the release public key; key rotation requires a signed transition release.
 - No embedded GitHub token.
-- No clearnet fallback. If Tor or GitHub is unavailable, show manual download instructions.
+- No silent direct fallback when anonymous mode is on. If Tor or GitHub is unavailable, show manual download instructions.
 - GitHub API rate limits and Tor blocks are expected; cache the last check and retry later.
-- Asset downloads may redirect to GitHub’s object host; all URLs must remain Tor-routed.
+- Asset downloads may redirect to GitHub’s object host; in anonymous mode all URLs must remain Tor-routed.
 
 Manual fallback:
 
@@ -846,7 +847,7 @@ PWA:
 
 Native:
 
-> “The native app routes Sei, Arweave, and update traffic through Tor and signs locally with an encrypted wallet. Motto does not hide your wallet address, purchases, amounts, timing, or on-chain links. Your ISP can see Tor usage and may attempt timing correlation. The PWA uses ordinary HTTPS and WalletConnect.”
+> “By default, the native app routes Sei, Arweave, and update traffic through Tor in anonymous mode and signs locally with an encrypted wallet. Anonymous mode can be turned off in the sidebar, which connects directly and exposes your IP. Motto does not hide your wallet address, purchases, amounts, timing, or on-chain links. Your ISP can see Tor usage and may attempt timing correlation. The PWA uses ordinary HTTPS and WalletConnect.”
 
 Never claim anonymity.
 
@@ -864,7 +865,7 @@ Never claim anonymity.
 | Stale release after re-purchase | Rejected by buyer-key binding |
 | Buyer lost HPKE key | Rewrap if wallet controlled and agent online |
 | Restored wallet | Enumerate entitlements; rewrap or backed-up keys |
-| Tor unavailable | Fail closed |
+| Tor unavailable | Fail closed in anonymous mode |
 | Free chapter | No agent, no purchase |
 | Publisher receiver reverts | Release reverts; buyer refunds |
 | Agent full | Decline application/offer |
@@ -938,10 +939,10 @@ Never claim anonymity.
 - Selection targets 5 agents by default, with a documented fallback when fewer accept.
 - Public-agent toggle works.
 - Free chapter no purchase path.
-- PWA no Tor; native no direct egress.
+- PWA no Tor; native defaults to Tor with an explicit direct-mode toggle.
 - Tor-compatible Arweave upload tested.
-- Auto-update checks and downloads use Tor only; signed manifest, asset hash, rollback protection, and user approval pass.
-- No clearnet update fallback; manual release page works.
+- Auto-update checks and downloads follow the selected connection mode; signed manifest, asset hash, rollback protection, and user approval pass.
+- No silent direct update fallback in anonymous mode; manual release page works.
 - No Seed & Earn/reader agent/Iroh/native mobile/discovery.
 - Website untouched.
 

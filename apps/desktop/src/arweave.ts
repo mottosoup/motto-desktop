@@ -1,7 +1,7 @@
 import { base64UrlEncode } from "@motto/protocol";
 import { invoke } from "@tauri-apps/api/core";
 import { hexToBytes, type Hex } from "viem";
-import { loadSettings } from "./settings.js";
+import { loadSettings, networkProxy } from "./settings.js";
 
 export function arweaveIdFromBytes32(value: Hex): string {
   return base64UrlEncode(hexToBytes(value));
@@ -14,7 +14,7 @@ export function arweaveIdFromUri(uri: string): string {
 export async function fetchBalance(address: string): Promise<string> {
   const settings = loadSettings();
   return invoke<string>("arweave_balance", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     gateway: settings.gateway,
     address,
   });
@@ -23,7 +23,7 @@ export async function fetchBalance(address: string): Promise<string> {
 export async function fetchJson<T>(txId: string): Promise<T> {
   const settings = loadSettings();
   const text = await invoke<string>("arweave_get", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     gateway: settings.gateway,
     txId,
   });
@@ -33,7 +33,7 @@ export async function fetchJson<T>(txId: string): Promise<T> {
 export async function fetchBytes(uri: string): Promise<Uint8Array> {
   const settings = loadSettings();
   const encoded = await invoke<string>("arweave_get_base64", {
-    proxy: settings.proxy,
+    proxy: networkProxy(settings),
     gateway: settings.gateway,
     txId: arweaveIdFromUri(uri),
   });

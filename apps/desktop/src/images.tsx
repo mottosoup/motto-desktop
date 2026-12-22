@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { loadSettings } from "./settings.js";
+import { loadSettings, networkProxy } from "./settings.js";
 
 function hash(value: string): string {
   let result = 2166136261;
@@ -74,7 +74,7 @@ async function fetchImage(src: string): Promise<string> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const value = await invoke<string>("remote_image", { proxy: loadSettings().proxy, url: src });
+      const value = await invoke<string>("remote_image", { proxy: networkProxy(loadSettings()), url: src });
       cacheImage(src, value);
       return value;
     } catch (error) {

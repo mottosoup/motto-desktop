@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
-import { loadSettings } from "./settings.js";
+import { loadSettings, networkProxy } from "./settings.js";
 
 export type UsdPrices = { ar: number; sei: number };
 
@@ -20,7 +20,7 @@ export function useUsdPrices() {
   return useQuery<UsdPrices>({
     queryKey: ["usd-prices"],
     queryFn: async () => {
-      const prices = await invoke<UsdPrices>("usd_prices", { proxy: loadSettings().proxy });
+      const prices = await invoke<UsdPrices>("usd_prices", { proxy: networkProxy(loadSettings()) });
       if (!(prices.ar > 0) || !(prices.sei > 0)) throw new Error("Invalid USD prices.");
       localStorage.setItem(KEY, JSON.stringify({ ...prices, at: Date.now() }));
       return prices;
